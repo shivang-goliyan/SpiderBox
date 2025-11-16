@@ -1,0 +1,55 @@
+# spiderbox configuration
+# Place this file in your project directory or at ~/.spiderbox/spiderbox.toml
+
+[default]
+# Stealth level: low, medium, high
+stealth = "medium"
+
+# Output format: json, csv, sqlite
+output = "json"
+
+# Output directory for json/csv files
+output_dir = "./output"
+
+# Max crawl depth (0 = single page only)
+depth = 1
+
+# Verbose logging
+verbose = false
+
+[proxy]
+# Auto-rotate proxy on 403/CAPTCHA/rate-limit
+rotate_on_fail = true
+
+# Minutes to quarantine a failing proxy (per domain)
+quarantine_minutes = 30
+
+# Score below which proxy gets quarantined for a domain
+min_score = 0.2
+
+[stealth]
+# Enable mouse movement simulation (Bezier curves)
+mouse_simulation = true
+
+# Enable keystroke delay simulation
+typing_simulation = true
+
+# Enable canvas fingerprint noise injection
+canvas_noise = true
+
+# Enable WebGL fingerprint randomization
+webgl_spoofing = true
+
+[rate_limit]
+# Max requests per second per domain
+requests_per_second = 2
+
+# Delay between page loads in milliseconds
+delay_between_pages_ms = 1000
+
+[detection]
+# Cache detection results for this many hours
+cache_ttl_hours = 24
+
+# Minimum confidence to classify a detection system (below this = "none")
+min_confidence = 0.3

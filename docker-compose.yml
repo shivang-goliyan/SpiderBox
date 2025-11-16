@@ -1,0 +1,19 @@
+services:
+  spiderbox:
+    build: .
+    volumes:
+      - spiderbox-data:/home/app/.spiderbox
+      - ./output:/output
+    entrypoint: ["spiderbox"]
+
+  # V2: uncomment when scheduling feature lands
+  # redis:
+  #   image: redis:7-alpine
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis-data:/data
+
+volumes:
+  spiderbox-data:
+  # redis-data:
