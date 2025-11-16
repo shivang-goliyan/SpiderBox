@@ -19,7 +19,7 @@ htmlcov/
 .coverage
 
 .spiderbox/
-output/
+/output/
 
 *.db
 *.sqlite3
