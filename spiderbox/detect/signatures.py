@@ -51,4 +51,21 @@ SIGNATURES: list[SystemSignature] = [
             _sig("ray-id-meta", r'cf-ray', weight=0.5),
         ],
     ),
+
+    SystemSignature(
+        system="datadome",
+        header_checks=[
+            _sig("x-datadome", r"^x-datadome$", weight=2.5),
+            _sig("x-dd-b", r"^x-dd-b$", weight=1.0),
+            _sig("x-dd-type", r"^x-dd-type$", weight=1.0),
+        ],
+        cookie_checks=[
+            _sig("datadome", r"^datadome$", weight=2.5),
+        ],
+        body_checks=[
+            _sig("captcha-delivery", r"geo\.captcha-delivery\.com", weight=2.5),
+            _sig("dd-js", r"js\.datadome\.co", weight=1.5),
+            _sig("dd-interstitial", r"DataDome", weight=1.0),
+        ],
+    ),
 ]
