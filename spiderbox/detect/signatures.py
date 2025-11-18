@@ -31,4 +31,24 @@ def _sig(name: str, pattern: str, weight: float = 1.0) -> SignalCheck:
     return SignalCheck(name=name, pattern=re.compile(pattern, re.IGNORECASE), weight=weight)
 
 
-SIGNATURES: list[SystemSignature] = []
+SIGNATURES: list[SystemSignature] = [
+    SystemSignature(
+        system="cloudflare",
+        header_checks=[
+            _sig("cf-ray", r"^cf-ray$", weight=2.0),
+            _sig("server-cf", r"^server$", weight=1.5),
+            _sig("cf-cache-status", r"^cf-cache-status$", weight=0.8),
+        ],
+        cookie_checks=[
+            _sig("__cf_bm", r"__cf_bm", weight=1.5),
+            _sig("cf_clearance", r"cf_clearance", weight=2.0),
+            _sig("__cflb", r"__cflb", weight=0.5),
+        ],
+        body_checks=[
+            _sig("cdn-cgi-path", r"/cdn-cgi/", weight=1.0),
+            _sig("turnstile-widget", r"challenges\.cloudflare\.com", weight=2.0),
+            _sig("cf-challenge-page", r"cf-challenge-running|cf_chl_opt", weight=2.5),
+            _sig("ray-id-meta", r'cf-ray', weight=0.5),
+        ],
+    ),
+]
