@@ -68,4 +68,23 @@ SIGNATURES: list[SystemSignature] = [
             _sig("dd-interstitial", r"DataDome", weight=1.0),
         ],
     ),
+
+    SystemSignature(
+        system="perimeterx",
+        header_checks=[
+            _sig("x-px-cookies", r"^x-px", weight=2.0),
+        ],
+        cookie_checks=[
+            _sig("_px", r"^_px$", weight=2.0),
+            _sig("_pxhd", r"^_pxhd$", weight=2.0),
+            _sig("_pxvid", r"^_pxvid$", weight=1.0),
+            _sig("_pxde", r"^_pxde$", weight=1.0),
+        ],
+        body_checks=[
+            _sig("px-collector", r"/api/v2/collector", weight=2.0),
+            _sig("px-captcha", r"perimeterx", weight=1.5),
+            _sig("px-block-script", r"px-captcha", weight=1.5),
+            _sig("px-cdn", r"client\.perimeterx\.net", weight=2.0),
+        ],
+    ),
 ]
