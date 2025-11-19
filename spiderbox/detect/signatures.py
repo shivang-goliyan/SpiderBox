@@ -87,4 +87,23 @@ SIGNATURES: list[SystemSignature] = [
             _sig("px-cdn", r"client\.perimeterx\.net", weight=2.0),
         ],
     ),
+
+    SystemSignature(
+        system="akamai",
+        header_checks=[
+            _sig("x-akamai-transformed", r"^x-akamai", weight=2.0),
+            _sig("akamai-grn", r"^akamai-grn$", weight=1.5),
+        ],
+        cookie_checks=[
+            _sig("ak_bmsc", r"^ak_bmsc$", weight=2.5),
+            _sig("bm_sz", r"^bm_sz$", weight=2.0),
+            _sig("bm_sv", r"^bm_sv$", weight=1.5),
+            _sig("_abck", r"^_abck$", weight=2.0),
+        ],
+        body_checks=[
+            _sig("sensor-data", r"sensor_data", weight=2.5),
+            _sig("akamai-bmp", r"akamaibmp", weight=1.0),
+            _sig("bot-manager", r"ak\.bmsc", weight=1.5),
+        ],
+    ),
 ]
