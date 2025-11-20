@@ -4,7 +4,7 @@ import logging
 from urllib.parse import urlparse
 
 from spiderbox.core.exceptions import DetectionError
-from spiderbox.core.models import DetectionResult
+from spiderbox.core.models import DetectionResult, EvasionProfile
 from spiderbox.db.store import SpiderboxDB
 
 log = logging.getLogger(__name__)
@@ -18,7 +18,54 @@ _GENERIC_UA = (
     "Chrome/122.0.0.0 Safari/537.36"
 )
 
+# TODO: pull evasion profiles from config file once config.py is wired up
+EVASION_PROFILES: dict[str, EvasionProfile] = {
+    "cloudflare": EvasionProfile(
+        stealth_level="high",
+        require_browser=True,
+        tls_rotation=True,
+        min_delay_ms=2000,
+        proxy_type="residential",
+        canvas_spoofing=True,
+    ),
+    "datadome": EvasionProfile(
+        stealth_level="high",
+        require_browser=True,
+        tls_rotation=True,
+        min_delay_ms=3000,
+        proxy_type="residential",
+        canvas_spoofing=True,
+    ),
+    "perimeterx": EvasionProfile(
+        stealth_level="high",
+        require_browser=True,
+        tls_rotation=True,
+        min_delay_ms=2500,
+        proxy_type="residential",
+        canvas_spoofing=True,
+        sensor_data_handling=True,
+    ),
+    "akamai": EvasionProfile(
+        stealth_level="high",
+        require_browser=True,
+        tls_rotation=True,
+        min_delay_ms=2000,
+        proxy_type="residential",
+        sensor_data_handling=True,
+    ),
+    "none": EvasionProfile(
+        stealth_level="low",
+        require_browser=False,
+        tls_rotation=False,
+        min_delay_ms=500,
+        proxy_type="datacenter",
+    ),
+}
+
 
 class DetectionEngine:
     def __init__(self, db: SpiderboxDB) -> None:
         self._db = db
+
+    def get_evasion_profile(self, result: DetectionResult) -> EvasionProfile:
+        return EVASION_PROFILES.get(result.system, EVASION_PROFILES["none"])
