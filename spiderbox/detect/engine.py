@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 from urllib.parse import urlparse
 
+import httpx
+
 from spiderbox.core.exceptions import DetectionError
 from spiderbox.core.models import DetectionResult, EvasionProfile
 from spiderbox.db.store import SpiderboxDB
@@ -66,6 +68,24 @@ EVASION_PROFILES: dict[str, EvasionProfile] = {
 class DetectionEngine:
     def __init__(self, db: SpiderboxDB) -> None:
         self._db = db
+
+    def probe(self, url: str, skip_cache: bool = False) -> DetectionResult:
+        domain = urlparse(url).netloc
+        if not domain:
+            raise DetectionError(f"couldn't parse domain from url: {url}")
+
+        try:
+            resp = httpx.get(
+                url,
+                headers={"User-Agent": _GENERIC_UA},
+                follow_redirects=True,
+                timeout=15.0,
+            )
+        except httpx.HTTPError as exc:
+            raise DetectionError(f"probe request failed: {exc}") from exc
+
+        # TODO: score response against signatures
+        return DetectionResult(system="none", confidence=0.0)
 
     def get_evasion_profile(self, result: DetectionResult) -> EvasionProfile:
         return EVASION_PROFILES.get(result.system, EVASION_PROFILES["none"])
