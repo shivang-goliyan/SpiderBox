@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import logging
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
 import httpx
@@ -75,6 +77,12 @@ class DetectionEngine:
         if not domain:
             raise DetectionError(f"couldn't parse domain from url: {url}")
 
+        if not skip_cache:
+            cached = self._check_cache(domain)
+            if cached is not None:
+                log.debug("cache hit for %s", domain)
+                return cached
+
         try:
             resp = httpx.get(
                 url,
@@ -125,12 +133,15 @@ class DetectionEngine:
             if "cloudflare" in server_val.lower():
                 version = "v2"  # modern CF stack
 
-        return DetectionResult(
+        result = DetectionResult(
             system=best_system,
             confidence=round(best_confidence, 3),
             version=version,
             raw_signals=scores.get(best_system, {}),
         )
+
+        self._write_cache(domain, result)
+        return result
 
     def get_evasion_profile(self, result: DetectionResult) -> EvasionProfile:
         return EVASION_PROFILES.get(result.system, EVASION_PROFILES["none"])
@@ -163,3 +174,46 @@ class DetectionEngine:
                     matched["body"].append(check.name)
 
         return matched
+
+    def _check_cache(self, domain: str) -> DetectionResult | None:
+        row = self._db.fetchone(
+            "SELECT system, confidence, version, raw_signals, expires_at "
+            "FROM detection_cache WHERE domain = ?",
+            (domain,),
+        )
+        if row is None:
+            return None
+
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+        if row["expires_at"] < now:
+            self._db.execute("DELETE FROM detection_cache WHERE domain = ?", (domain,))
+            self._db.commit()
+            return None
+
+        raw = json.loads(row["raw_signals"]) if row["raw_signals"] else {}
+        return DetectionResult(
+            system=row["system"],
+            confidence=row["confidence"],
+            version=row["version"],
+            raw_signals=raw,
+        )
+
+    def _write_cache(self, domain: str, result: DetectionResult) -> None:
+        now = datetime.now(UTC)
+        expires = now + timedelta(hours=_CACHE_TTL_HOURS)
+
+        self._db.execute(
+            "INSERT OR REPLACE INTO detection_cache "
+            "(domain, system, confidence, version, raw_signals, checked_at, expires_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                domain,
+                result.system,
+                result.confidence,
+                result.version,
+                json.dumps(result.raw_signals),
+                now.strftime("%Y-%m-%dT%H:%M:%S"),
+                expires.strftime("%Y-%m-%dT%H:%M:%S"),
+            ),
+        )
+        self._db.commit()
