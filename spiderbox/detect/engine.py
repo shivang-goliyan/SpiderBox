@@ -8,7 +8,7 @@ import httpx
 from spiderbox.core.exceptions import DetectionError
 from spiderbox.core.models import DetectionResult, EvasionProfile
 from spiderbox.db.store import SpiderboxDB
-from spiderbox.detect.signatures import SystemSignature
+from spiderbox.detect.signatures import SIGNATURES, SignalCheck, SystemSignature
 
 log = logging.getLogger(__name__)
 
@@ -85,8 +85,52 @@ class DetectionEngine:
         except httpx.HTTPError as exc:
             raise DetectionError(f"probe request failed: {exc}") from exc
 
-        # TODO: score response against signatures
-        return DetectionResult(system="none", confidence=0.0)
+        header_names = set(resp.headers.keys())
+        cookie_names = set(resp.cookies.keys())
+
+        content_type = resp.headers.get("content-type", "")
+        body = resp.text if "html" in content_type.lower() else ""
+
+        scores: dict[str, dict[str, list[str]]] = {}
+        best_system = "none"
+        best_confidence = 0.0
+
+        for sig in SIGNATURES:
+            matched_signals = self._score_signature(
+                sig, header_names, resp.headers, cookie_names, body,
+            )
+            all_checks = sig.header_checks + sig.cookie_checks + sig.body_checks
+            matched_names = set(
+                matched_signals.get("headers", [])
+                + matched_signals.get("cookies", [])
+                + matched_signals.get("body", [])
+            )
+            raw_score = sum(c.weight for c in all_checks if c.name in matched_names)
+            confidence = raw_score / sig.max_score if sig.max_score > 0 else 0.0
+
+            scores[sig.system] = matched_signals
+
+            if confidence > best_confidence:
+                best_confidence = confidence
+                best_system = sig.system
+
+        if best_confidence < _MIN_CONFIDENCE:
+            best_system = "none"
+            best_confidence = 0.0
+
+        # check for cloudflare server header value specifically
+        version = None
+        if best_system == "cloudflare":
+            server_val = resp.headers.get("server", "")
+            if "cloudflare" in server_val.lower():
+                version = "v2"  # modern CF stack
+
+        return DetectionResult(
+            system=best_system,
+            confidence=round(best_confidence, 3),
+            version=version,
+            raw_signals=scores.get(best_system, {}),
+        )
 
     def get_evasion_profile(self, result: DetectionResult) -> EvasionProfile:
         return EVASION_PROFILES.get(result.system, EVASION_PROFILES["none"])
