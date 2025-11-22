@@ -155,6 +155,11 @@ class DetectionEngine:
         for check in sig.header_checks:
             for hname in header_names:
                 if check.pattern.search(hname):
+                    if (
+                        check.name == "server-cf"
+                        and "cloudflare" not in headers.get("server", "").lower()
+                    ):
+                        continue
                     matched["headers"].append(check.name)
                     break
 
