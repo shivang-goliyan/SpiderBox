@@ -107,13 +107,9 @@ class DetectionEngine:
             matched_signals = self._score_signature(
                 sig, header_names, resp.headers, cookie_names, body,
             )
-            all_checks = sig.header_checks + sig.cookie_checks + sig.body_checks
-            matched_names = set(
-                matched_signals.get("headers", [])
-                + matched_signals.get("cookies", [])
-                + matched_signals.get("body", [])
+            raw_score = sum(
+                check.weight for check in _matched_checks(sig, matched_signals)
             )
-            raw_score = sum(c.weight for c in all_checks if c.name in matched_names)
             confidence = raw_score / sig.max_score if sig.max_score > 0 else 0.0
 
             scores[sig.system] = matched_signals
@@ -217,3 +213,13 @@ class DetectionEngine:
             ),
         )
         self._db.commit()
+
+
+def _matched_checks(
+    sig: SystemSignature, matched: dict[str, list[str]],
+) -> list[SignalCheck]:
+    all_checks = sig.header_checks + sig.cookie_checks + sig.body_checks
+    matched_names = set(
+        matched.get("headers", []) + matched.get("cookies", []) + matched.get("body", [])
+    )
+    return [c for c in all_checks if c.name in matched_names]
