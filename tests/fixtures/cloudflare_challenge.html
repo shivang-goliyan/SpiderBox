@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Just a moment...</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+</head>
+<body>
+    <div id="cf-wrapper">
+        <div class="cf-challenge-running" data-translate="checking_browser">
+            Checking if the site connection is secure
+        </div>
+        <noscript>
+            <div id="cf-nojs-wrapper">Enable JavaScript and cookies to continue</div>
+        </noscript>
+        <div id="challenge-stage" style="display:none">
+            <div id="cf_chl_opt">
+                <input type="hidden" name="md" value="abc123">
+                <input type="hidden" name="r" value="xyz789">
+            </div>
+        </div>
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+        <div class="cf-turnstile" data-sitekey="0xAABBCCDDEEFF"></div>
+    </div>
+    <script>
+        (function(){
+            var a = '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1';
+            var opts = window._cf_chl_opt || {};
+        })();
+    </script>
+</body>
+</html>
