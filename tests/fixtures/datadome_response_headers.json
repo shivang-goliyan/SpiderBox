@@ -1,0 +1,13 @@
+{
+    "headers": {
+        "x-datadome": "protected",
+        "x-dd-b": "1",
+        "x-dd-type": "captcha",
+        "content-type": "text/html; charset=UTF-8",
+        "server": "nginx"
+    },
+    "cookies": {
+        "datadome": "abc123def456.dGVzdA"
+    },
+    "body": "<html><head><title>DataDome</title></head><body><script src=\"https://js.datadome.co/tags.js\"></script><iframe src=\"https://geo.captcha-delivery.com/captcha/?initialCid=123\"></iframe></body></html>"
+}
