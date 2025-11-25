@@ -82,3 +82,38 @@ class TestCloudflareDetection:
 
         assert result.system == "cloudflare"
         assert 0.3 < result.confidence < 0.7
+
+
+class TestDataDomeDetection:
+    def test_full_signals(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        fixture = json.loads(_read_fixture("datadome_response_headers.json"))
+        resp = _mock_response(
+            headers=fixture["headers"],
+            cookies=fixture["cookies"],
+            body=fixture["body"],
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://datadome-site.com")
+
+        assert result.system == "datadome"
+        assert result.confidence > 0.8
+
+
+class TestPerimeterXDetection:
+    def test_full_signals(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        body = _read_fixture("perimeterx_response.html")
+        resp = _mock_response(
+            headers={
+                "x-px-mid": "abc",
+                "content-type": "text/html",
+            },
+            cookies={"_px": "1", "_pxhd": "hash123"},
+            body=body,
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://px-site.com")
+
+        assert result.system == "perimeterx"
+        assert result.confidence > 0.8
