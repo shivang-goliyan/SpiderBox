@@ -44,3 +44,41 @@ def _make_engine(tmp_path: Path) -> DetectionEngine:
     db.connect()
     db.init_tables()
     return DetectionEngine(db)
+
+
+class TestCloudflareDetection:
+    def test_headers_and_body(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        body = _read_fixture("cloudflare_challenge.html")
+        resp = _mock_response(
+            headers={
+                "cf-ray": "8abc123-LAX",
+                "server": "cloudflare",
+                "content-type": "text/html",
+            },
+            cookies={"__cf_bm": "abc", "cf_clearance": "xyz"},
+            body=body,
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://example.com")
+
+        assert result.system == "cloudflare"
+        assert result.confidence > 0.8
+        assert result.version == "v2"
+
+    def test_partial_signals(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        resp = _mock_response(
+            headers={
+                "cf-ray": "123",
+                "server": "cloudflare",
+                "content-type": "text/html",
+            },
+            cookies={"__cf_bm": "abc"},
+            body="<html><a href='/cdn-cgi/test'>test</a></html>",
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://partial-cf.com")
+
+        assert result.system == "cloudflare"
+        assert 0.3 < result.confidence < 0.7
