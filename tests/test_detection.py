@@ -151,3 +151,62 @@ class TestCleanPage:
 
         assert result.system == "none"
         assert result.confidence == 0.0
+
+
+class TestCaching:
+    def test_cache_hit(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        body = _read_fixture("cloudflare_challenge.html")
+        resp = _mock_response(
+            headers={
+                "cf-ray": "abc",
+                "server": "cloudflare",
+                "content-type": "text/html",
+            },
+            cookies={"__cf_bm": "x"},
+            body=body,
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp) as mock_get:
+            first = engine.probe("https://cached-site.com")
+            second = engine.probe("https://cached-site.com")
+
+        assert mock_get.call_count == 1
+        assert first.system == second.system
+        assert first.confidence == second.confidence
+
+    def test_skip_cache(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        resp = _mock_response(
+            headers={"server": "nginx", "content-type": "text/html"},
+            body="<html></html>",
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp) as mock_get:
+            engine.probe("https://skip-cache.com")
+            engine.probe("https://skip-cache.com", skip_cache=True)
+
+        assert mock_get.call_count == 2
+
+    def test_cache_expiry(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        resp = _mock_response(
+            headers={
+                "cf-ray": "abc",
+                "server": "cloudflare",
+                "content-type": "text/html",
+            },
+            body="<html>/cdn-cgi/</html>",
+        )
+
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp) as mock_get:
+            engine.probe("https://expiry-test.com")
+
+            # manually expire the cache entry
+            engine._db.execute(
+                "UPDATE detection_cache SET expires_at = ? WHERE domain = ?",
+                ("2020-01-01T00:00:00", "expiry-test.com"),
+            )
+            engine._db.commit()
+
+            engine.probe("https://expiry-test.com")
+
+        assert mock_get.call_count == 2
