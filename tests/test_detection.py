@@ -117,3 +117,37 @@ class TestPerimeterXDetection:
 
         assert result.system == "perimeterx"
         assert result.confidence > 0.8
+
+
+class TestAkamaiDetection:
+    def test_full_signals(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        body = _read_fixture("akamai_response.html")
+        resp = _mock_response(
+            headers={
+                "x-akamai-transformed": "9 - 0 pmb=mRUM,2",
+                "content-type": "text/html",
+            },
+            cookies={"ak_bmsc": "sensor123", "bm_sz": "sz123", "_abck": "ack123"},
+            body=body,
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://akamai-site.com")
+
+        assert result.system == "akamai"
+        assert result.confidence > 0.7
+
+
+class TestCleanPage:
+    def test_no_detection(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        body = _read_fixture("clean_page.html")
+        resp = _mock_response(
+            headers={"server": "nginx", "content-type": "text/html"},
+            body=body,
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://clean-site.com")
+
+        assert result.system == "none"
+        assert result.confidence == 0.0
