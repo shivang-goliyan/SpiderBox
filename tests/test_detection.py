@@ -210,3 +210,46 @@ class TestCaching:
             engine.probe("https://expiry-test.com")
 
         assert mock_get.call_count == 2
+
+
+class TestLowConfidence:
+    def test_below_threshold(self, tmp_path: Path) -> None:
+        """Weak signals shouldn't trigger detection."""
+        engine = _make_engine(tmp_path)
+        resp = _mock_response(
+            headers={"cf-cache-status": "HIT", "content-type": "text/html"},
+            body="<html>just a cdn, not protection</html>",
+        )
+        with patch("spiderbox.detect.engine.httpx.get", return_value=resp):
+            result = engine.probe("https://weak-signals.com")
+
+        assert result.system == "none"
+
+
+class TestEdgeCases:
+    def test_bad_url(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        with pytest.raises(DetectionError, match="couldn't parse domain"):
+            engine.probe("not-a-url")
+
+    def test_http_error(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        with patch(
+            "spiderbox.detect.engine.httpx.get",
+            side_effect=httpx.ConnectError("connection refused"),
+        ), pytest.raises(DetectionError, match="probe request failed"):
+            engine.probe("https://down-site.com")
+
+    def test_evasion_profile(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        result = DetectionResult(system="cloudflare", confidence=0.9)
+        profile = engine.get_evasion_profile(result)
+        assert profile.stealth_level == "high"
+        assert profile.require_browser is True
+
+    def test_evasion_none(self, tmp_path: Path) -> None:
+        engine = _make_engine(tmp_path)
+        result = DetectionResult(system="none", confidence=0.0)
+        profile = engine.get_evasion_profile(result)
+        assert profile.stealth_level == "low"
+        assert profile.require_browser is False
