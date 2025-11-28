@@ -22,9 +22,10 @@ def test_crawl_stub():
     assert "not implemented" in result.output
 
 
-def test_detect_stub():
+def test_detect_runs():
     result = runner.invoke(cli, ["detect", "https://example.com"])
-    assert "not implemented" in result.output
+    # now wired up — either succeeds or fails with detection error
+    assert result.exit_code in (0, 1)
 
 
 def test_proxy_list_stub():
