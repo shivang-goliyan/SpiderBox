@@ -52,3 +52,37 @@ def patch_navigator(profile: dict[str, Any]) -> str:
     }}
 }})();
 """
+
+
+def patch_canvas() -> str:
+    return """
+(() => {
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    const origToBlob = HTMLCanvasElement.prototype.toBlob;
+
+    function addNoise(canvas) {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+            // gaussian-ish noise via Box-Muller, clamped small
+            const u1 = Math.random();
+            const u2 = Math.random();
+            const noise = Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
+            data[i] = Math.max(0, Math.min(255, data[i] + Math.round(noise * 0.5)));
+        }
+        ctx.putImageData(imageData, 0, 0);
+    }
+
+    HTMLCanvasElement.prototype.toDataURL = function(...args) {
+        addNoise(this);
+        return origToDataURL.apply(this, args);
+    };
+
+    HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {
+        addNoise(this);
+        return origToBlob.call(this, callback, ...args);
+    };
+})();
+"""
