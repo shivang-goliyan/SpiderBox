@@ -1,1 +1,86 @@
-[]
+[
+  {
+    "name": "chrome_120_win",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "platform": "Win32",
+    "vendor": "Google Inc.",
+    "plugins_count": 5,
+    "plugins": ["PDF Viewer", "Chrome PDF Viewer", "Chromium PDF Viewer", "Microsoft Edge PDF Viewer", "WebKit built-in PDF"],
+    "languages": ["en-US", "en"],
+    "webgl_vendor": "Google Inc. (NVIDIA)",
+    "webgl_renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "tls_profile": "chrome_120"
+  },
+  {
+    "name": "chrome_121_mac",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+    "platform": "MacIntel",
+    "vendor": "Google Inc.",
+    "plugins_count": 5,
+    "plugins": ["PDF Viewer", "Chrome PDF Viewer", "Chromium PDF Viewer", "Microsoft Edge PDF Viewer", "WebKit built-in PDF"],
+    "languages": ["en-US", "en"],
+    "webgl_vendor": "Google Inc. (Apple)",
+    "webgl_renderer": "ANGLE (Apple, Apple M1 Pro, OpenGL 4.1)",
+    "tls_profile": "chrome_120"
+  },
+  {
+    "name": "chrome_122_win",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "platform": "Win32",
+    "vendor": "Google Inc.",
+    "plugins_count": 5,
+    "plugins": ["PDF Viewer", "Chrome PDF Viewer", "Chromium PDF Viewer", "Microsoft Edge PDF Viewer", "WebKit built-in PDF"],
+    "languages": ["en-US", "en"],
+    "webgl_vendor": "Google Inc. (NVIDIA)",
+    "webgl_renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "tls_profile": "chrome_120"
+  },
+  {
+    "name": "firefox_121_win",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+    "platform": "Win32",
+    "vendor": "",
+    "plugins_count": 0,
+    "plugins": [],
+    "languages": ["en-US", "en"],
+    "webgl_vendor": "Mozilla",
+    "webgl_renderer": "Mozilla",
+    "tls_profile": "firefox_120"
+  },
+  {
+    "name": "firefox_122_mac",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:122.0) Gecko/20100101 Firefox/122.0",
+    "platform": "MacIntel",
+    "vendor": "",
+    "plugins_count": 0,
+    "plugins": [],
+    "languages": ["en-US", "en"],
+    "webgl_vendor": "Mozilla",
+    "webgl_renderer": "Mozilla",
+    "tls_profile": "firefox_120"
+  },
+  {
+    "name": "safari_17_mac",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+    "platform": "MacIntel",
+    "vendor": "Apple Computer, Inc.",
+    "plugins_count": 0,
+    "plugins": [],
+    "languages": ["en-US"],
+    "webgl_vendor": "Apple Inc.",
+    "webgl_renderer": "Apple GPU",
+    "tls_profile": "safari_15_3"
+  },
+  {
+    "name": "chrome_119_win",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+    "platform": "Win32",
+    "vendor": "Google Inc.",
+    "plugins_count": 5,
+    "plugins": ["PDF Viewer", "Chrome PDF Viewer", "Chromium PDF Viewer", "Microsoft Edge PDF Viewer", "WebKit built-in PDF"],
+    "languages": ["en-US", "en"],
+    "webgl_vendor": "Google Inc. (AMD)",
+    "webgl_renderer": "ANGLE (AMD, AMD Radeon RX 580 Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "tls_profile": "chrome_119"
+  }
+]
