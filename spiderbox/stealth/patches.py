@@ -117,3 +117,52 @@ def patch_webgl(profile: dict[str, Any]) -> str:
     }}
 }})();
 """
+
+
+# TODO: revisit chrome.runtime stubs — some sites check deeper properties
+def patch_chrome_object() -> str:
+    return """
+(() => {
+    if (!window.chrome) {
+        window.chrome = {};
+    }
+    if (!window.chrome.runtime) {
+        window.chrome.runtime = {
+            connect: function() { return { onMessage: { addListener: function() {} }, postMessage: function() {}, onDisconnect: { addListener: function() {} } }; },
+            sendMessage: function(msg, cb) { if (cb) cb(); },
+            onMessage: { addListener: function() {}, removeListener: function() {} },
+            getManifest: function() { return {}; },
+            id: undefined,
+        };
+    }
+    if (!window.chrome.loadTimes) {
+        window.chrome.loadTimes = function() {
+            return {
+                commitLoadTime: Date.now() / 1000,
+                connectionInfo: "h2",
+                finishDocumentLoadTime: Date.now() / 1000 + 0.1,
+                finishLoadTime: Date.now() / 1000 + 0.2,
+                firstPaintAfterLoadTime: 0,
+                firstPaintTime: Date.now() / 1000 + 0.05,
+                navigationType: "Other",
+                npnNegotiatedProtocol: "h2",
+                requestTime: Date.now() / 1000 - 0.3,
+                startLoadTime: Date.now() / 1000 - 0.2,
+                wasAlternateProtocolAvailable: false,
+                wasFetchedViaSpdy: true,
+                wasNpnNegotiated: true,
+            };
+        };
+    }
+    if (!window.chrome.csi) {
+        window.chrome.csi = function() {
+            return {
+                onloadT: Date.now(),
+                pageT: Math.random() * 500 + 100,
+                startE: Date.now() - Math.floor(Math.random() * 1000),
+                tran: 15,
+            };
+        };
+    }
+})();
+"""
