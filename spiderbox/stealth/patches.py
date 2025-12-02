@@ -86,3 +86,34 @@ def patch_canvas() -> str:
     };
 })();
 """
+
+
+def patch_webgl(profile: dict[str, Any]) -> str:
+    vendor = profile.get("webgl_vendor", "Google Inc. (NVIDIA)")
+    renderer = profile.get("webgl_renderer", "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)")
+
+    return f"""
+(() => {{
+    const getParameterOrig = WebGLRenderingContext.prototype.getParameter;
+    WebGLRenderingContext.prototype.getParameter = function(param) {{
+        const ext = this.getExtension('WEBGL_debug_renderer_info');
+        if (ext) {{
+            if (param === ext.UNMASKED_VENDOR_WEBGL) return '{vendor}';
+            if (param === ext.UNMASKED_RENDERER_WEBGL) return '{renderer}';
+        }}
+        return getParameterOrig.call(this, param);
+    }};
+
+    if (typeof WebGL2RenderingContext !== 'undefined') {{
+        const getParameter2Orig = WebGL2RenderingContext.prototype.getParameter;
+        WebGL2RenderingContext.prototype.getParameter = function(param) {{
+            const ext = this.getExtension('WEBGL_debug_renderer_info');
+            if (ext) {{
+                if (param === ext.UNMASKED_VENDOR_WEBGL) return '{vendor}';
+                if (param === ext.UNMASKED_RENDERER_WEBGL) return '{renderer}';
+            }}
+            return getParameter2Orig.call(this, param);
+        }};
+    }}
+}})();
+"""
