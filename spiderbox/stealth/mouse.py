@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import random
+
+from playwright.async_api import Page
 
 
 def bezier_path(
@@ -47,3 +50,34 @@ def _de_casteljau(
             for i in range(len(pts) - 1)
         ]
     return pts[0]
+
+
+async def human_click(page: Page, selector: str) -> None:
+    element = await page.query_selector(selector)
+    if element is None:
+        raise ValueError(f"element not found: {selector}")
+
+    bbox = await element.bounding_box()
+    if bbox is None:
+        raise ValueError(f"element has no bounding box: {selector}")
+
+    target_x = bbox["x"] + bbox["width"] * random.uniform(0.3, 0.7)
+    target_y = bbox["y"] + bbox["height"] * random.uniform(0.3, 0.7)
+
+    mouse = page.mouse
+    current = await page.evaluate("() => ({x: 0, y: 0})")
+    start = (float(current["x"]), float(current["y"]))
+    path = bezier_path(start, (target_x, target_y))
+
+    for i, (x, y) in enumerate(path):
+        # variable speed: slower at start and end
+        progress = i / len(path)
+        if progress < 0.2 or progress > 0.8:
+            delay = random.uniform(8, 18)
+        else:
+            delay = random.uniform(3, 8)
+
+        await mouse.move(x, y)
+        await asyncio.sleep(delay / 1000)
+
+    await mouse.click(target_x, target_y)
