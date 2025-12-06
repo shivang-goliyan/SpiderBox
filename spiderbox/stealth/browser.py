@@ -6,6 +6,8 @@ import random
 from pathlib import Path
 from typing import Any
 
+from playwright.async_api import Browser, BrowserContext
+
 from spiderbox.core.models import DetectionResult
 from spiderbox.stealth.patches import (
     patch_canvas,
@@ -58,6 +60,25 @@ class StealthManager:
             config["proxy"] = proxy
 
         return config
+
+    async def create_context(
+        self, browser: Browser, config: dict[str, Any],
+    ) -> BrowserContext:
+        context_opts: dict[str, Any] = {
+            "user_agent": config["user_agent"],
+            "viewport": {"width": 1920, "height": 1080},
+            "locale": config["profile"].get("languages", ["en-US"])[0].replace("-", "_"),
+        }
+
+        if "proxy" in config:
+            context_opts["proxy"] = config["proxy"]
+
+        context = await browser.new_context(**context_opts)
+
+        for script in config.get("init_scripts", []):
+            await context.add_init_script(script)
+
+        return context
 
     def _pick_profile(self, stealth_level: str) -> dict[str, Any]:
         if stealth_level == "low":
