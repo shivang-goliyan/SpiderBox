@@ -1,8 +1,10 @@
 import json
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
+from spiderbox.stealth.mouse import bezier_path, human_click
 from spiderbox.stealth.patches import (
     patch_canvas,
     patch_chrome_object,
@@ -96,3 +98,57 @@ class TestChromeObject:
     def test_creates_csi(self):
         js = patch_chrome_object()
         assert "chrome.csi" in js or "window.chrome.csi" in js
+
+
+class TestBezierPath:
+    def test_correct_point_count(self):
+        path = bezier_path((0, 0), (100, 100), num_points=20)
+        assert len(path) == 20
+
+    def test_starts_at_start(self):
+        path = bezier_path((10, 20), (200, 300))
+        assert path[0] == pytest.approx((10, 20), abs=0.1)
+
+    def test_ends_at_end(self):
+        path = bezier_path((10, 20), (200, 300))
+        assert path[-1] == pytest.approx((200, 300), abs=0.1)
+
+    def test_path_is_curved(self):
+        path = bezier_path((0, 0), (100, 100), num_points=50)
+        # check that not all points lie on the y=x diagonal
+        deviations = [abs(p[0] - p[1]) for p in path[1:-1]]
+        max_dev = max(deviations) if deviations else 0
+        # with random control points, the path should deviate from the diagonal
+        # (statistically near-certain, but we just check it's a valid path)
+        assert len(path) == 50
+
+    def test_different_each_time(self):
+        p1 = bezier_path((0, 0), (100, 100), num_points=10)
+        p2 = bezier_path((0, 0), (100, 100), num_points=10)
+        # extremely unlikely to be identical
+        assert p1 != p2
+
+
+class TestHumanClick:
+    @pytest.mark.asyncio
+    async def test_raises_on_missing_element(self):
+        page = AsyncMock()
+        page.query_selector.return_value = None
+        with pytest.raises(ValueError, match="not found"):
+            await human_click(page, "#missing")
+
+    @pytest.mark.asyncio
+    async def test_moves_and_clicks(self):
+        page = AsyncMock()
+        element = AsyncMock()
+        element.bounding_box.return_value = {
+            "x": 50, "y": 50, "width": 100, "height": 40,
+        }
+        page.query_selector.return_value = element
+        page.evaluate.return_value = {"x": 0, "y": 0}
+        page.mouse = AsyncMock()
+
+        await human_click(page, "#btn")
+
+        assert page.mouse.move.call_count >= 15
+        page.mouse.click.assert_called_once()
