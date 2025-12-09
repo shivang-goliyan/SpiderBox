@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from spiderbox.stealth.keyboard import human_type
 from spiderbox.stealth.mouse import bezier_path, human_click
 from spiderbox.stealth.patches import (
     patch_canvas,
@@ -152,3 +153,41 @@ class TestHumanClick:
 
         assert page.mouse.move.call_count >= 15
         page.mouse.click.assert_called_once()
+
+
+class TestHumanType:
+    @pytest.mark.asyncio
+    async def test_types_all_characters(self):
+        page = AsyncMock()
+        page.keyboard = AsyncMock()
+
+        await human_type(page, "#input", "hello")
+
+        assert page.keyboard.press.call_count == 5
+
+    @pytest.mark.asyncio
+    async def test_clicks_first(self):
+        page = AsyncMock()
+        page.keyboard = AsyncMock()
+
+        await human_type(page, "#field", "ab")
+
+        page.click.assert_called_once_with("#field")
+
+
+class TestProfileConsistency:
+    def test_chrome_profile_has_plugins(self, chrome_profile):
+        assert chrome_profile["plugins_count"] == 5
+        assert len(chrome_profile["plugins"]) == 5
+
+    def test_chrome_patches_use_chrome_values(self, chrome_profile):
+        nav_js = patch_navigator(chrome_profile)
+        webgl_js = patch_webgl(chrome_profile)
+
+        assert "Google Inc." in nav_js
+        assert chrome_profile["webgl_vendor"] in webgl_js
+        assert "RTX 3060" in webgl_js
+
+    def test_firefox_profile_empty_vendor(self, firefox_profile):
+        assert firefox_profile["vendor"] == ""
+        assert firefox_profile["plugins_count"] == 0
