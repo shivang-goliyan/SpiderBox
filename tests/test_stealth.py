@@ -1,9 +1,12 @@
 import json
+import math
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from spiderbox.core.models import DetectionResult
+from spiderbox.stealth.browser import StealthManager
 from spiderbox.stealth.keyboard import human_type
 from spiderbox.stealth.mouse import bezier_path, human_click
 from spiderbox.stealth.patches import (
@@ -30,6 +33,11 @@ def chrome_profile(profiles: list[dict]) -> dict:
 @pytest.fixture()
 def firefox_profile(profiles: list[dict]) -> dict:
     return next(p for p in profiles if "firefox" in p["name"])
+
+
+@pytest.fixture()
+def manager() -> StealthManager:
+    return StealthManager(PROFILES_PATH)
 
 
 class TestNavigatorPatch:
@@ -191,3 +199,78 @@ class TestProfileConsistency:
     def test_firefox_profile_empty_vendor(self, firefox_profile):
         assert firefox_profile["vendor"] == ""
         assert firefox_profile["plugins_count"] == 0
+
+
+class TestStealthLevels:
+    def test_low_no_scripts(self, manager):
+        result = DetectionResult(system="none", confidence=0.0)
+        config = manager.get_browser_config(result, stealth_level="low")
+        assert config["init_scripts"] == []
+
+    def test_medium_has_navigator(self, manager):
+        result = DetectionResult(system="cloudflare", confidence=0.8)
+        config = manager.get_browser_config(result, stealth_level="medium")
+        scripts = config["init_scripts"]
+        assert len(scripts) == 1
+        assert "webdriver" in scripts[0]
+
+    def test_high_has_everything(self, manager):
+        result = DetectionResult(system="cloudflare", confidence=0.9)
+        # run multiple times since profile is random — need a chrome one
+        for _ in range(20):
+            config = manager.get_browser_config(result, stealth_level="high")
+            scripts = config["init_scripts"]
+            if len(scripts) >= 3:
+                combined = "\n".join(scripts)
+                assert "webdriver" in combined
+                assert "toDataURL" in combined
+                assert "UNMASKED_VENDOR_WEBGL" in combined
+                return
+        # if we got here, every roll was firefox/safari (no chrome object patch)
+        # just verify we always get at least navigator + canvas + webgl
+        config = manager.get_browser_config(result, stealth_level="high")
+        assert len(config["init_scripts"]) >= 3
+
+    def test_high_chrome_has_chrome_object(self, manager):
+        result = DetectionResult(system="datadome", confidence=0.95)
+        # force a chrome profile by checking
+        for _ in range(30):
+            config = manager.get_browser_config(result, stealth_level="high")
+            profile = config["profile"]
+            if "chrome" in profile["name"]:
+                combined = "\n".join(config["init_scripts"])
+                assert "window.chrome" in combined
+                return
+
+
+class TestStealthManager:
+    def test_loads_profiles(self, manager):
+        assert len(manager.profiles) == 7
+
+    def test_config_has_launch_args(self, manager):
+        result = DetectionResult(system="none", confidence=0.0)
+        config = manager.get_browser_config(result)
+        assert "--disable-blink-features=AutomationControlled" in config["launch_args"]
+
+    def test_proxy_passed_through(self, manager):
+        result = DetectionResult(system="none", confidence=0.0)
+        proxy = {"server": "http://proxy.example.com:8080"}
+        config = manager.get_browser_config(result, proxy=proxy)
+        assert config["proxy"] == proxy
+
+    @pytest.mark.asyncio
+    async def test_create_context(self, manager):
+        result = DetectionResult(system="cloudflare", confidence=0.9)
+        config = manager.get_browser_config(result, stealth_level="high")
+
+        browser = AsyncMock()
+        context = AsyncMock()
+        browser.new_context.return_value = context
+
+        ctx = await manager.create_context(browser, config)
+
+        browser.new_context.assert_called_once()
+        call_kwargs = browser.new_context.call_args[1]
+        assert call_kwargs["user_agent"] == config["user_agent"]
+        assert call_kwargs["viewport"] == {"width": 1920, "height": 1080}
+        assert context.add_init_script.call_count == len(config["init_scripts"])
