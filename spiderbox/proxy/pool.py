@@ -18,6 +18,37 @@ class ProxyPool:
     def __init__(self, db: SpiderboxDB) -> None:
         self.db = db
 
+    def add(self, proxy_url: str) -> ProxyEntry:
+        parsed = urlparse(proxy_url)
+
+        protocol = parsed.scheme.lower()
+        if protocol not in ("http", "https", "socks5"):
+            raise ProxyError(f"unsupported protocol: {protocol}")
+
+        host = parsed.hostname
+        port = parsed.port
+        if not host or not port:
+            raise ProxyError(f"can't parse host/port from {proxy_url}")
+
+        # normalize protocol — store https as http since proxy protocol is about tunnel type
+        db_protocol = "socks5" if protocol == "socks5" else "http"
+        requires_auth = 1 if parsed.username else 0
+
+        try:
+            self.db.execute(
+                "INSERT INTO proxies (url, protocol, host, port, requires_auth) VALUES (?, ?, ?, ?, ?)",
+                (proxy_url, db_protocol, host, port, requires_auth),
+            )
+            self.db.commit()
+        except Exception as exc:
+            if "UNIQUE" in str(exc):
+                raise ProxyError(f"proxy already exists: {proxy_url}") from exc
+            raise
+
+        row = self.db.fetchone("SELECT * FROM proxies WHERE url = ?", (proxy_url,))
+        assert row is not None
+        return _row_to_entry(row)
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
