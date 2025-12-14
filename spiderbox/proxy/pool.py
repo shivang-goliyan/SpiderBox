@@ -49,6 +49,18 @@ class ProxyPool:
         assert row is not None
         return _row_to_entry(row)
 
+    def remove(self, proxy_id: int) -> None:
+        existing = self.db.fetchone("SELECT id FROM proxies WHERE id = ?", (proxy_id,))
+        if not existing:
+            raise ProxyError(f"proxy {proxy_id} not found")
+        self.db.execute("UPDATE proxies SET active = 0 WHERE id = ?", (proxy_id,))
+        self.db.commit()
+        log.info("deactivated proxy %d", proxy_id)
+
+    def list_all(self) -> list[ProxyEntry]:
+        rows = self.db.fetchall("SELECT * FROM proxies ORDER BY id")
+        return [_row_to_entry(r) for r in rows]
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
