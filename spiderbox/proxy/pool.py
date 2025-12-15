@@ -61,6 +61,18 @@ class ProxyPool:
         rows = self.db.fetchall("SELECT * FROM proxies ORDER BY id")
         return [_row_to_entry(r) for r in rows]
 
+    def _ensure_health_row(self, proxy_id: int, domain: str) -> None:
+        existing = self.db.fetchone(
+            "SELECT id FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (proxy_id, domain),
+        )
+        if not existing:
+            self.db.execute(
+                "INSERT INTO proxy_health (proxy_id, domain) VALUES (?, ?)",
+                (proxy_id, domain),
+            )
+            self.db.commit()
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
