@@ -73,6 +73,20 @@ class ProxyPool:
             )
             self.db.commit()
 
+    def report_success(self, proxy_id: int, domain: str, latency_ms: int) -> None:
+        self._ensure_health_row(proxy_id, domain)
+        now = datetime.now().isoformat()
+        self.db.execute(
+            """UPDATE proxy_health
+               SET successes = successes + 1,
+                   total_latency_ms = total_latency_ms + ?,
+                   last_used_at = ?,
+                   updated_at = ?
+               WHERE proxy_id = ? AND domain = ?""",
+            (latency_ms, now, now, proxy_id, domain),
+        )
+        self.db.commit()
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
