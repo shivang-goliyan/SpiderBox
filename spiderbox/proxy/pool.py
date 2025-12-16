@@ -87,6 +87,32 @@ class ProxyPool:
         )
         self.db.commit()
 
+    def _calculate_score(self, health: object) -> float:
+        successes = health["successes"]  # type: ignore[index]
+        failures = health["failures"]  # type: ignore[index]
+        total_latency = health["total_latency_ms"]  # type: ignore[index]
+        last_used = health["last_used_at"]  # type: ignore[index]
+
+        base_score = successes / (successes + failures + 1)
+
+        total_requests = successes + failures
+        avg_latency = total_latency / total_requests if total_requests > 0 else 0
+        latency_penalty = max(0.0, 1.0 - (avg_latency / 5000))
+
+        recency_bonus = 0.5
+        if last_used:
+            try:
+                last_dt = datetime.fromisoformat(last_used)
+                age = datetime.now() - last_dt
+                if age < timedelta(minutes=10):
+                    recency_bonus = 1.0
+                elif age < timedelta(hours=1):
+                    recency_bonus = 0.8
+            except ValueError:
+                pass
+
+        return base_score * 0.6 + latency_penalty * 0.3 + recency_bonus * 0.1
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
