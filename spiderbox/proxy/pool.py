@@ -113,6 +113,35 @@ class ProxyPool:
 
         return base_score * 0.6 + latency_penalty * 0.3 + recency_bonus * 0.1
 
+    def report_failure(self, proxy_id: int, domain: str, reason: str) -> None:
+        self._ensure_health_row(proxy_id, domain)
+        now = datetime.now().isoformat()
+        self.db.execute(
+            """UPDATE proxy_health
+               SET failures = failures + 1,
+                   last_used_at = ?,
+                   updated_at = ?
+               WHERE proxy_id = ? AND domain = ?""",
+            (now, now, proxy_id, domain),
+        )
+        self.db.commit()
+        log.debug("failure for proxy %d on %s: %s", proxy_id, domain, reason)
+
+        health = self.db.fetchone(
+            "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (proxy_id, domain),
+        )
+        if health and self._calculate_score(health) < _SCORE_THRESHOLD:
+            until = (datetime.now() + timedelta(minutes=_QUARANTINE_MINUTES)).isoformat()
+            self.db.execute(
+                """UPDATE proxy_health
+                   SET quarantined = 1, quarantined_until = ?
+                   WHERE proxy_id = ? AND domain = ?""",
+                (until, proxy_id, domain),
+            )
+            self.db.commit()
+            log.warning("quarantined proxy %d for domain %s until %s", proxy_id, domain, until)
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
