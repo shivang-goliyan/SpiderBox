@@ -95,8 +95,7 @@ class ProxyPool:
 
         base_score = successes / (successes + failures + 1)
 
-        total_requests = successes + failures
-        avg_latency = total_latency / total_requests if total_requests > 0 else 0
+        avg_latency = total_latency / successes if successes > 0 else 5000
         latency_penalty = max(0.0, 1.0 - (avg_latency / 5000))
 
         recency_bonus = 0.5
