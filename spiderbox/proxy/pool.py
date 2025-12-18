@@ -141,6 +141,16 @@ class ProxyPool:
             self.db.commit()
             log.warning("quarantined proxy %d for domain %s until %s", proxy_id, domain, until)
 
+    def _check_quarantine_expiry(self, domain: str) -> None:
+        now = datetime.now().isoformat()
+        self.db.execute(
+            """UPDATE proxy_health
+               SET quarantined = 0, quarantined_until = NULL
+               WHERE domain = ? AND quarantined = 1 AND quarantined_until <= ?""",
+            (domain, now),
+        )
+        self.db.commit()
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
