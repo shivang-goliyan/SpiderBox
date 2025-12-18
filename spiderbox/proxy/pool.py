@@ -151,6 +151,35 @@ class ProxyPool:
         )
         self.db.commit()
 
+    def select(self, domain: str) -> ProxyEntry | None:
+        self._check_quarantine_expiry(domain)
+
+        rows = self.db.fetchall("SELECT * FROM proxies WHERE active = 1")
+        if not rows:
+            return None
+
+        candidates: list[tuple[ProxyEntry, float]] = []
+        for row in rows:
+            entry = _row_to_entry(row)
+            health = self.db.fetchone(
+                "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+                (entry.id, domain),
+            )
+
+            if health and health["quarantined"]:
+                continue
+
+            score = self._calculate_score(health) if health else _DEFAULT_SCORE
+            candidates.append((entry, score))
+
+        if not candidates:
+            return None
+
+        entries, weights = zip(*candidates)
+        selected = random.choices(list(entries), weights=list(weights), k=1)[0]
+        log.debug("selected proxy %d for %s", selected.id, domain)
+        return selected
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
