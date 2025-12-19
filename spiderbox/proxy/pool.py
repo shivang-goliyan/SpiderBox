@@ -180,6 +180,7 @@ class ProxyPool:
         log.debug("selected proxy %d for %s", selected.id, domain)
         return selected
 
+    # TODO: add bulk import from file (txt/csv) for large proxy lists
     def health_report(self, domain: str | None = None) -> list[dict[str, object]]:
         if domain:
             rows = self.db.fetchall(
