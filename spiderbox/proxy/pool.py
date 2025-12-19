@@ -180,6 +180,47 @@ class ProxyPool:
         log.debug("selected proxy %d for %s", selected.id, domain)
         return selected
 
+    def health_report(self, domain: str | None = None) -> list[dict[str, object]]:
+        if domain:
+            rows = self.db.fetchall(
+                """SELECT p.id, p.host, p.port, p.protocol, h.domain,
+                          h.successes, h.failures, h.total_latency_ms,
+                          h.quarantined, h.quarantined_until, h.last_used_at
+                   FROM proxies p
+                   JOIN proxy_health h ON p.id = h.proxy_id
+                   WHERE h.domain = ?
+                   ORDER BY p.id""",
+                (domain,),
+            )
+        else:
+            rows = self.db.fetchall(
+                """SELECT p.id, p.host, p.port, p.protocol, h.domain,
+                          h.successes, h.failures, h.total_latency_ms,
+                          h.quarantined, h.quarantined_until, h.last_used_at
+                   FROM proxies p
+                   JOIN proxy_health h ON p.id = h.proxy_id
+                   ORDER BY p.id, h.domain""",
+            )
+
+        results = []
+        for r in rows:
+            total = r["successes"] + r["failures"]
+            avg_lat = r["total_latency_ms"] / total if total > 0 else 0
+            score = self._calculate_score(r)
+            results.append({
+                "proxy_id": r["id"],
+                "host": f"{r['host']}:{r['port']}",
+                "protocol": r["protocol"],
+                "domain": r["domain"],
+                "score": round(score, 3),
+                "successes": r["successes"],
+                "failures": r["failures"],
+                "avg_latency_ms": round(avg_lat),
+                "quarantined": bool(r["quarantined"]),
+                "quarantined_until": r["quarantined_until"],
+            })
+        return results
+
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
         id=row["id"],  # type: ignore[index]
