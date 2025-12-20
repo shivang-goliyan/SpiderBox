@@ -36,3 +36,43 @@ def proxy_add(ctx: click.Context, proxy_url: str) -> None:
     except ProxyError as e:
         console.print(f"[red]error:[/red] {e}")
         raise SystemExit(1)
+
+
+@proxy.command("list")
+@click.pass_context
+def proxy_list(ctx: click.Context) -> None:
+    """Show all proxies in the pool."""
+    pool = _get_pool(ctx)
+    entries = pool.list_all()
+
+    if not entries:
+        console.print("[dim]no proxies in pool[/dim]")
+        return
+
+    table = Table(title="Proxy Pool")
+    table.add_column("ID", style="cyan", justify="right")
+    table.add_column("Host")
+    table.add_column("Port", justify="right")
+    table.add_column("Protocol")
+    table.add_column("Active")
+
+    for e in entries:
+        status = "[green]yes[/green]" if e.active else "[red]no[/red]"
+        table.add_row(str(e.id), e.host, str(e.port), e.protocol, status)
+
+    console.print(table)
+
+
+@proxy.command("remove")
+@click.argument("id", type=int)
+@click.pass_context
+def proxy_remove(ctx: click.Context, id: int) -> None:
+    """Deactivate a proxy by ID."""
+    pool = _get_pool(ctx)
+    try:
+        pool.remove(id)
+        console.print(f"[yellow]deactivated[/yellow] proxy {id}")
+    except ProxyError as e:
+        console.print(f"[red]error:[/red] {e}")
+        raise SystemExit(1)
+
