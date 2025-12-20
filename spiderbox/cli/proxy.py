@@ -1,36 +1,38 @@
 import click
+from pathlib import Path
 from rich.console import Console
+from rich.table import Table
+
+from spiderbox.core.exceptions import ProxyError
+from spiderbox.db.store import SpiderboxDB
+from spiderbox.proxy.pool import ProxyPool
 
 console = Console()
 
 
+def _get_pool(ctx: click.Context) -> ProxyPool:
+    db_path = ctx.obj.get("db") if ctx.obj else None
+    db = SpiderboxDB(db_path=Path(db_path) if db_path else None)
+    db.connect()
+    db.init_tables()
+    return ProxyPool(db)
+
+
 @click.group()
-def proxy() -> None:
+@click.pass_context
+def proxy(ctx: click.Context) -> None:
     """Manage the proxy pool."""
 
 
 @proxy.command("add")
 @click.argument("proxy_url")
-def proxy_add(proxy_url: str) -> None:
+@click.pass_context
+def proxy_add(ctx: click.Context, proxy_url: str) -> None:
     """Add a proxy to the pool."""
-    console.print("[dim]proxy add not implemented yet[/dim]")
-
-
-@proxy.command("list")
-def proxy_list() -> None:
-    """Show all proxies in the pool."""
-    console.print("[dim]proxy list not implemented yet[/dim]")
-
-
-@proxy.command("remove")
-@click.argument("id", type=int)
-def proxy_remove(id: int) -> None:
-    """Deactivate a proxy by ID."""
-    console.print("[dim]proxy remove not implemented yet[/dim]")
-
-
-@proxy.command("health")
-@click.option("--domain", default=None, help="Filter by domain.")
-def proxy_health(domain: str | None) -> None:
-    """Show health scores for proxies."""
-    console.print("[dim]proxy health not implemented yet[/dim]")
+    pool = _get_pool(ctx)
+    try:
+        entry = pool.add(proxy_url)
+        console.print(f"[green]added[/green] proxy {entry.id}: {entry.host}:{entry.port} ({entry.protocol})")
+    except ProxyError as e:
+        console.print(f"[red]error:[/red] {e}")
+        raise SystemExit(1)
