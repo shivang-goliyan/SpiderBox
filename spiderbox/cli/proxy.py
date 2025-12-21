@@ -76,3 +76,50 @@ def proxy_remove(ctx: click.Context, id: int) -> None:
         console.print(f"[red]error:[/red] {e}")
         raise SystemExit(1)
 
+
+@proxy.command("health")
+@click.option("--domain", default=None, help="Filter by domain.")
+@click.pass_context
+def proxy_health(ctx: click.Context, domain: str | None) -> None:
+    """Show health scores for proxies."""
+    pool = _get_pool(ctx)
+    report = pool.health_report(domain=domain)
+
+    if not report:
+        console.print("[dim]no health data yet[/dim]")
+        return
+
+    table = Table(title=f"Proxy Health{f' — {domain}' if domain else ''}")
+    table.add_column("Proxy", style="cyan")
+    table.add_column("Protocol")
+    table.add_column("Domain")
+    table.add_column("Score", justify="right")
+    table.add_column("OK", justify="right", style="green")
+    table.add_column("Fail", justify="right", style="red")
+    table.add_column("Avg Latency", justify="right")
+    table.add_column("Status")
+
+    for r in report:
+        score = r["score"]
+        if score >= 0.7:
+            score_str = f"[green]{score:.3f}[/green]"
+        elif score >= 0.4:
+            score_str = f"[yellow]{score:.3f}[/yellow]"
+        else:
+            score_str = f"[red]{score:.3f}[/red]"
+
+        status = "[red]quarantined[/red]" if r["quarantined"] else "[green]active[/green]"
+        latency = f"{r['avg_latency_ms']}ms" if r["avg_latency_ms"] else "-"
+
+        table.add_row(
+            str(r["host"]),
+            str(r["protocol"]),
+            str(r["domain"]),
+            score_str,
+            str(r["successes"]),
+            str(r["failures"]),
+            latency,
+            status,
+        )
+
+    console.print(table)
