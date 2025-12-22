@@ -46,3 +46,50 @@ class TestAddParse:
         with pytest.raises(ProxyError, match="already exists"):
             pool.add("http://10.0.0.1:8080")
 
+
+class TestScoring:
+    def test_fresh_proxy(self, pool):
+        """Default score for new domain"""
+        entry = pool.add("http://10.0.0.1:8080")
+        health = pool.db.fetchone(
+            "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (entry.id, "test.com"),
+        )
+        assert health is None
+
+    def test_all_successes(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        for _ in range(10):
+            pool.report_success(entry.id, "test.com", 200)
+        health = pool.db.fetchone(
+            "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (entry.id, "test.com"),
+        )
+        score = pool._calculate_score(health)
+        assert score > 0.7
+
+    def test_all_failures(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        for _ in range(10):
+            pool.report_failure(entry.id, "test.com", "timeout")
+        health = pool.db.fetchone(
+            "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (entry.id, "test.com"),
+        )
+        score = pool._calculate_score(health)
+        assert score < 0.2
+
+    def test_high_latency_penalized(self, pool):
+        fast = pool.add("http://10.0.0.1:8080")
+        slow = pool.add("http://10.0.0.2:8080")
+        for _ in range(5):
+            pool.report_success(fast.id, "a.com", 100)
+            pool.report_success(slow.id, "a.com", 4500)
+        h_fast = pool.db.fetchone(
+            "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?", (fast.id, "a.com")
+        )
+        h_slow = pool.db.fetchone(
+            "SELECT * FROM proxy_health WHERE proxy_id = ? AND domain = ?", (slow.id, "a.com")
+        )
+        assert pool._calculate_score(h_fast) > pool._calculate_score(h_slow)
+
