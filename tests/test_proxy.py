@@ -93,3 +93,43 @@ class TestScoring:
         )
         assert pool._calculate_score(h_fast) > pool._calculate_score(h_slow)
 
+
+class TestQuarantine:
+    def test_auto_quarantine(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        for _ in range(15):
+            pool.report_failure(entry.id, "test.com", "blocked")
+        health = pool.db.fetchone(
+            "SELECT quarantined FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (entry.id, "test.com"),
+        )
+        assert health["quarantined"] == 1
+
+    def test_quarantine_expiry(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        for _ in range(15):
+            pool.report_failure(entry.id, "test.com", "blocked")
+
+        # manually set quarantine_until to the past
+        past = (datetime.now() - timedelta(minutes=5)).isoformat()
+        pool.db.execute(
+            "UPDATE proxy_health SET quarantined_until = ? WHERE proxy_id = ? AND domain = ?",
+            (past, entry.id, "test.com"),
+        )
+        pool.db.commit()
+
+        pool._check_quarantine_expiry("test.com")
+        health = pool.db.fetchone(
+            "SELECT quarantined FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (entry.id, "test.com"),
+        )
+        assert health["quarantined"] == 0
+
+    def test_quarantine_not_expired(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        for _ in range(15):
+            pool.report_failure(entry.id, "test.com", "blocked")
+
+        selected = pool.select("test.com")
+        assert selected is None
+
