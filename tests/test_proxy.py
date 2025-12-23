@@ -133,3 +133,33 @@ class TestQuarantine:
         selected = pool.select("test.com")
         assert selected is None
 
+
+class TestWeightedSelection:
+    def test_higher_score_selected_more(self, pool):
+        p1 = pool.add("http://10.0.0.1:8080")
+        p2 = pool.add("http://10.0.0.2:8080")
+        p3 = pool.add("http://10.0.0.3:8080")
+
+        # p1 gets great health
+        for _ in range(20):
+            pool.report_success(p1.id, "sel.com", 100)
+        # p2 gets mixed
+        for _ in range(5):
+            pool.report_success(p2.id, "sel.com", 300)
+        for _ in range(5):
+            pool.report_failure(p2.id, "sel.com", "slow")
+        # p3 gets poor
+        for _ in range(2):
+            pool.report_success(p3.id, "sel.com", 500)
+        for _ in range(5):
+            pool.report_failure(p3.id, "sel.com", "error")
+
+        counts: Counter[int] = Counter()
+        for _ in range(1000):
+            picked = pool.select("sel.com")
+            assert picked is not None
+            counts[picked.id] += 1
+
+        assert counts[p1.id] > counts[p2.id]
+        assert counts[p2.id] > counts[p3.id]
+
