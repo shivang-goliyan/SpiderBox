@@ -28,6 +28,6 @@ def test_detect_runs():
     assert result.exit_code in (0, 1)
 
 
-def test_proxy_list_stub():
+def test_proxy_list_empty():
     result = runner.invoke(cli, ["proxy", "list"])
-    assert "not implemented" in result.output
+    assert "no proxies" in result.output
