@@ -163,3 +163,32 @@ class TestWeightedSelection:
         assert counts[p1.id] > counts[p2.id]
         assert counts[p2.id] > counts[p3.id]
 
+
+class TestDomainIsolation:
+    def test_quarantine_per_domain(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        pool.report_success(entry.id, "good.com", 100)
+        for _ in range(15):
+            pool.report_failure(entry.id, "bad.com", "blocked")
+
+        bad_health = pool.db.fetchone(
+            "SELECT quarantined FROM proxy_health WHERE proxy_id = ? AND domain = ?",
+            (entry.id, "bad.com"),
+        )
+        assert bad_health["quarantined"] == 1
+
+        picked = pool.select("good.com")
+        assert picked is not None
+        assert picked.id == entry.id
+
+
+class TestEmptyPool:
+    def test_select_empty(self, pool):
+        result = pool.select("test.com")
+        assert result is None
+
+    def test_select_all_inactive(self, pool):
+        entry = pool.add("http://10.0.0.1:8080")
+        pool.remove(entry.id)
+        result = pool.select("test.com")
+        assert result is None
