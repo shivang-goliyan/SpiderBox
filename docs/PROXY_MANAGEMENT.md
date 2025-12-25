@@ -70,3 +70,91 @@ Proxy selection uses **weighted random sampling**. A proxy with score 0.8 is rou
 - Distributes load across the pool
 
 If no active, non-quarantined proxies exist for a domain, `select()` returns `None` and the caller should fall back to direct connection or abort.
+
+## Quarantine
+
+When a proxy's score for a domain drops below **0.2**, it gets quarantined for **30 minutes**. During quarantine:
+
+- The proxy is excluded from selection for that domain
+- It remains selectable for other domains (isolation)
+- Health data is preserved — not reset
+
+After 30 minutes, the quarantine flag is cleared automatically on the next `select()` call. The proxy re-enters the pool with its existing (bad) score, so it'll get picked infrequently at first. If it keeps failing, it'll get quarantined again.
+
+We don't permanently ban proxies because:
+1. IP reputation changes — a proxy blocked today might work tomorrow
+2. Site-side rate limits are often time-windowed
+3. Users paid for these proxies, removing them silently is rude
+
+## Proxy Lifecycle
+
+```
+  ┌──────────┐
+  │  add()   │  User adds via CLI or API
+  └────┬─────┘
+       │
+       ▼
+  ┌──────────┐
+  │  ACTIVE  │  Selectable for all domains
+  │ score=0.5│  (default score per new domain)
+  └────┬─────┘
+       │
+       ▼  gets selected, results reported
+  ┌──────────────────────┐
+  │  SCORING             │
+  │  success → score ↑   │
+  │  failure → score ↓   │
+  │  high latency → ↓    │
+  └────┬────────────┬────┘
+       │            │
+       │ score≥0.2  │ score<0.2
+       │            ▼
+       │     ┌────────────┐
+       │     │ QUARANTINED │  30min timeout, domain-scoped
+       │     │ (domain X)  │  still active for other domains
+       │     └──────┬─────┘
+       │            │ 30min expires
+       │            ▼
+       │     ┌────────────┐
+       │     │ RECOVERED  │  Back in pool with low score
+       │     │ score=same │  weighted selection keeps traffic low
+       │     └──────┬─────┘
+       │            │
+       └────────────┘
+              │
+              ▼  user deactivates
+       ┌────────────┐
+       │  INACTIVE   │  remove() sets active=0
+       │  kept in DB │  health data preserved
+       └─────────────┘
+```
+
+## CLI Usage
+
+```bash
+# add proxies
+spiderbox proxy add http://10.0.0.1:8080
+spiderbox proxy add socks5://proxy.example.com:1080
+spiderbox proxy add http://user:pass@10.0.0.2:3128
+
+# list pool
+spiderbox proxy list
+
+# check health
+spiderbox proxy health
+spiderbox proxy health --domain target.com
+
+# deactivate
+spiderbox proxy remove 3
+```
+
+## Design Decisions
+
+**Why SQLite instead of Redis for health tracking?**
+Redis would be faster but adds an external dependency for what's fundamentally a single-user CLI tool. SQLite gives us persistence, ACID, and zero setup. The proxy pool won't exceed a few hundred entries — SQLite handles this without breaking a sweat.
+
+**Why weighted random instead of best-score-first?**
+Best-score-first creates a thundering herd on the top proxy. Weighted random distributes load proportionally while still favoring better proxies. It also keeps scoring data fresh across the pool.
+
+**Why 0.2 as the quarantine threshold?**
+Below 0.2, the proxy is failing ~80%+ of requests. At that point, sending more traffic just wastes time and risks getting the IP burned harder. The 30-minute cooldown is a compromise between giving the proxy time to recover and not leaving resources idle too long.
