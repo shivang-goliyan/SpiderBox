@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from typing import Callable, Any
+from lxml import html as lxml_html
 
 log = logging.getLogger(__name__)
 
@@ -28,3 +29,23 @@ class Spider:
             k: v for k, v in vars(type(self)).items()
             if isinstance(v, Field)
         }
+
+    def _select(self, tree: lxml_html.HtmlElement, fld: Field) -> list[str]:
+        elements = []
+        if fld.css:
+            from lxml.cssselect import CSSSelector
+            sel = CSSSelector(fld.css)
+            elements = sel(tree)
+        elif fld.xpath:
+            elements = tree.xpath(fld.xpath)
+
+        out = []
+        for el in elements:
+            if isinstance(el, str):
+                out.append(el)
+            elif fld.attr:
+                val = el.get(fld.attr, "")
+                out.append(val)
+            else:
+                out.append(el.text_content().strip())
+        return out
