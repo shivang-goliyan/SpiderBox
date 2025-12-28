@@ -30,6 +30,36 @@ class Spider:
             if isinstance(v, Field)
         }
 
+    def parse(self, response: str) -> list[dict[str, Any]]:
+        """Apply field selectors to raw HTML, return extracted rows."""
+        tree = lxml_html.fromstring(response)
+        fields = self.get_fields()
+
+        if not fields:
+            return []
+
+        raw: dict[str, list[str]] = {}
+        for name, fld in fields.items():
+            raw[name] = self._select(tree, fld)
+
+        max_len = max((len(v) for v in raw.values()), default=0)
+        if max_len == 0:
+            return []
+
+        results = []
+        for i in range(max_len):
+            row: dict[str, Any] = {}
+            for name, fld in fields.items():
+                vals = raw[name]
+                value = vals[i] if i < len(vals) else None
+                for proc in fld.processors:
+                    if value is not None:
+                        value = proc(value)
+                row[name] = value
+            results.append(row)
+
+        return results
+
     def _select(self, tree: lxml_html.HtmlElement, fld: Field) -> list[str]:
         elements = []
         if fld.css:
