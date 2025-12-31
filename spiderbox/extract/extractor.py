@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from lxml import html as lxml_html
@@ -120,3 +121,39 @@ class Extractor:
         """Tag + classes, gives us a structural fingerprint."""
         classes = sorted(el.get("class", "").split())
         return f"{el.tag}|{'_'.join(classes)}" if classes else el.tag
+
+    def _extract_item_fields(self, element: HtmlElement) -> dict[str, str]:
+        fields: dict[str, str] = {}
+
+        # grab text from headings and paragraphs
+        for tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            found = element.cssselect(tag)
+            if found:
+                fields["title"] = found[0].text_content().strip()
+                break
+
+        # price-like spans
+        for el in element.cssselect("span, .price, [class*=price]"):
+            txt = el.text_content().strip()
+            if re.match(r'^[\$£€¥₹]?\s*[\d,]+\.?\d*$', txt):
+                fields["price"] = txt
+                break
+
+        imgs = element.cssselect("img")
+        if imgs:
+            fields["image"] = imgs[0].get("src", "")
+
+        links = element.cssselect("a[href]")
+        if links:
+            fields["link"] = links[0].get("href", "")
+
+        if "title" not in fields:
+            # fallback: grab the first substantial text node
+            for child in element:
+                if isinstance(child, HtmlElement):
+                    t = child.text_content().strip()
+                    if len(t) > 2:
+                        fields["title"] = t
+                        break
+
+        return fields
