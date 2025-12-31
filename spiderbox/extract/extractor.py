@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from lxml import html as lxml_html
 from lxml.html import HtmlElement
@@ -65,3 +66,57 @@ class Extractor:
             result.append(row)
 
         return result
+
+    # TODO: add support for extracting from definition lists (<dl>)
+    def extract_patterns(self, html: str, min_repetitions: int = 3) -> list[dict[str, Any]]:
+        try:
+            tree = lxml_html.fromstring(html)
+        except Exception:
+            return []
+
+        groups = self._find_repeating_groups(tree, min_repetitions)
+        results = []
+
+        for group in groups:
+            items = []
+            for element in group:
+                item = self._extract_item_fields(element)
+                if item:
+                    items.append(item)
+            if items:
+                results.append({"count": len(items), "items": items})
+
+        return results
+
+    def _find_repeating_groups(
+        self, tree: HtmlElement, min_reps: int
+    ) -> list[list[HtmlElement]]:
+        groups: list[list[HtmlElement]] = []
+        seen_elements: set[int] = set()
+
+        for parent in tree.iter():
+            if not len(parent):
+                continue
+
+            sig_children: dict[str, list[HtmlElement]] = {}
+            for child in parent:
+                if not isinstance(child, HtmlElement):
+                    continue
+                sig = self._element_signature(child)
+                if sig:
+                    sig_children.setdefault(sig, []).append(child)
+
+            for sig, children in sig_children.items():
+                if len(children) >= min_reps:
+                    ids = tuple(id(c) for c in children)
+                    if any(i in seen_elements for i in ids):
+                        continue
+                    seen_elements.update(ids)
+                    groups.append(children)
+
+        return groups
+
+    def _element_signature(self, el: HtmlElement) -> str:
+        """Tag + classes, gives us a structural fingerprint."""
+        classes = sorted(el.get("class", "").split())
+        return f"{el.tag}|{'_'.join(classes)}" if classes else el.tag
