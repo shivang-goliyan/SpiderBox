@@ -14,6 +14,31 @@ log = logging.getLogger(__name__)
 
 class Extractor:
 
+    def auto_extract(self, html: str) -> dict[str, Any]:
+        """Try tables first, then repeating patterns, then raw text."""
+        result: dict[str, Any] = {}
+
+        tables = self.extract_tables(html)
+        if tables:
+            result["tables"] = tables
+
+        patterns = self.extract_patterns(html)
+        if patterns:
+            result["patterns"] = patterns
+
+        # always include text fallback
+        try:
+            tree = lxml_html.fromstring(html)
+            body = tree.find(".//body")
+            target = body if body is not None else tree
+            text = target.text_content().strip()
+            text = re.sub(r'\n{3,}', '\n\n', text)
+        except Exception:
+            text = ""
+        result["text"] = text
+
+        return result
+
     def extract_tables(self, html: str) -> list[list[dict[str, str]]]:
         try:
             tree = lxml_html.fromstring(html)
