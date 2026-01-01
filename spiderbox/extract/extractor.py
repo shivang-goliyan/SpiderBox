@@ -8,6 +8,7 @@ from lxml import html as lxml_html
 from lxml.html import HtmlElement
 
 from spiderbox.core.exceptions import ExtractionError
+from spiderbox.extract.schema import Spider
 
 log = logging.getLogger(__name__)
 
@@ -182,3 +183,7 @@ class Extractor:
                         break
 
         return fields
+
+    def extract_with_schema(self, html: str, spider: Spider) -> list[dict[str, Any]]:
+        """Apply a Spider's field definitions to HTML."""
+        return spider.parse(html)
