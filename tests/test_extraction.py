@@ -44,3 +44,22 @@ class TestTableExtraction:
     def test_empty_page_no_tables(self, extractor: Extractor):
         tables = extractor.extract_tables(_load("empty_page.html"))
         assert tables == []
+
+
+class TestPatternExtraction:
+    def test_product_count(self, extractor: Extractor):
+        html = _load("product_listing.html")
+        groups = extractor.extract_patterns(html)
+        assert len(groups) >= 1
+        total = sum(g["count"] for g in groups)
+        assert total == 10
+
+    def test_product_fields(self, extractor: Extractor):
+        groups = extractor.extract_patterns(_load("product_listing.html"))
+        item = groups[0]["items"][0]
+        assert "title" in item
+        assert "price" in item
+
+    def test_empty_page_no_patterns(self, extractor: Extractor):
+        groups = extractor.extract_patterns(_load("empty_page.html"))
+        assert groups == []
