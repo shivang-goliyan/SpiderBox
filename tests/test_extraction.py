@@ -99,3 +99,32 @@ class TestSchemaExtraction:
         rows = extractor.extract_with_schema(_load("simple_table.html"), TableSpider())
         assert len(rows) == 5
         assert rows[0]["names"] == "Alice"
+
+
+class TestAutoExtract:
+    def test_table_page(self, extractor: Extractor):
+        result = extractor.auto_extract(_load("simple_table.html"))
+        assert "tables" in result
+        assert "text" in result
+        assert len(result["tables"]) == 1
+
+    def test_product_page(self, extractor: Extractor):
+        result = extractor.auto_extract(_load("product_listing.html"))
+        assert "patterns" in result
+        assert result["patterns"]
+
+    def test_empty_fallback(self, extractor: Extractor):
+        result = extractor.auto_extract(_load("empty_page.html"))
+        assert "text" in result
+        assert "tables" not in result
+        assert "patterns" not in result
+
+
+class TestFieldValidation:
+    def test_no_selector_raises(self):
+        with pytest.raises(ValueError):
+            Field()
+
+    def test_css_only(self):
+        f = Field(css="div.item")
+        assert f.css == "div.item"
