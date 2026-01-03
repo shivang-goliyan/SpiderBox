@@ -3,6 +3,8 @@ from pathlib import Path
 import pytest
 
 from spiderbox.extract.extractor import Extractor
+from spiderbox.extract.schema import Field, Spider
+from spiderbox.extract.processors import strip_whitespace, strip_currency, to_float
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -63,3 +65,37 @@ class TestPatternExtraction:
     def test_empty_page_no_patterns(self, extractor: Extractor):
         groups = extractor.extract_patterns(_load("empty_page.html"))
         assert groups == []
+
+
+class TestSchemaExtraction:
+    def test_custom_spider(self, extractor: Extractor):
+        class ProductSpider(Spider):
+            name = "products"
+            title = Field(css=".product-card h3")
+            price = Field(css=".product-card .price", processors=[strip_whitespace, strip_currency, to_float])
+            link = Field(css=".product-card a", attr="href")
+
+        spider = ProductSpider()
+        html = _load("product_listing.html")
+        rows = extractor.extract_with_schema(html, spider)
+        assert len(rows) == 10
+        assert rows[0]["title"] == "Wireless Mouse"
+        assert rows[0]["price"] == 29.99
+        assert rows[0]["link"] == "/products/mouse"
+
+    def test_schema_on_empty(self, extractor: Extractor):
+        class EmptySpider(Spider):
+            name = "empty"
+            title = Field(css="h1.nonexistent")
+
+        rows = extractor.extract_with_schema(_load("empty_page.html"), EmptySpider())
+        assert rows == []
+
+    def test_xpath_selector(self, extractor: Extractor):
+        class TableSpider(Spider):
+            name = "table"
+            names = Field(xpath="//table//td[1]")
+
+        rows = extractor.extract_with_schema(_load("simple_table.html"), TableSpider())
+        assert len(rows) == 5
+        assert rows[0]["names"] == "Alice"
