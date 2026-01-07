@@ -41,3 +41,19 @@ class TestJSONWriter:
         assert "results" in payload
         assert "extracted_at" in payload
         assert len(payload["results"]) == 3
+
+    def test_metadata_fields(self, tmp_path, sample_data, meta):
+        writer = JSONWriter()
+        out = writer.write(sample_data, meta, tmp_path)
+
+        m = json.loads(out.read_text())["metadata"]
+        assert m["url"] == meta.url
+        assert m["domain"] == meta.domain
+        assert m["status_code"] == 200
+
+    def test_empty_results(self, tmp_path, meta):
+        writer = JSONWriter()
+        out = writer.write([], meta, tmp_path)
+
+        payload = json.loads(out.read_text())
+        assert payload["results"] == []
