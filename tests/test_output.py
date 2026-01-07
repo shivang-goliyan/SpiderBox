@@ -29,3 +29,15 @@ def meta() -> ScrapeMetadata:
         duration_ms=1872,
         status_code=200,
     )
+
+
+class TestJSONWriter:
+    def test_valid_json_structure(self, tmp_path, sample_data, meta):
+        writer = JSONWriter()
+        out = writer.write(sample_data, meta, tmp_path)
+
+        payload = json.loads(out.read_text())
+        assert "metadata" in payload
+        assert "results" in payload
+        assert "extracted_at" in payload
+        assert len(payload["results"]) == 3
