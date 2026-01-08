@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import logging
 from abc import ABC, abstractmethod
@@ -48,4 +50,32 @@ class JSONWriter(OutputWriter):
 
         out.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
         log.info("wrote %d results to %s", len(data), out)
+        return out
+
+
+class CSVWriter(OutputWriter):
+    """Writes results to CSV with metadata comment header."""
+
+    def write(
+        self,
+        data: list[dict[str, Any]],
+        metadata: ScrapeMetadata,
+        path: Path,
+    ) -> Path:
+        path.mkdir(parents=True, exist_ok=True)
+        out = path / _build_filename(metadata.domain, "csv")
+
+        buf = io.StringIO()
+
+        # metadata as comment lines
+        meta = asdict(metadata)
+        for k, v in meta.items():
+            buf.write(f"# {k}: {v}\n")
+
+        if not data:
+            out.write_text(buf.getvalue(), encoding="utf-8")
+            return out
+
+        out.write_text(buf.getvalue(), encoding="utf-8")
+        log.info("wrote %d rows to %s", len(data), out)
         return out
