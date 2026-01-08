@@ -76,6 +76,12 @@ class CSVWriter(OutputWriter):
             out.write_text(buf.getvalue(), encoding="utf-8")
             return out
 
+        headers = list(data[0].keys())
+        writer = csv.DictWriter(buf, fieldnames=headers, quoting=csv.QUOTE_ALL)
+        writer.writeheader()
+        for row in data:
+            writer.writerow(row)
+
         out.write_text(buf.getvalue(), encoding="utf-8")
         log.info("wrote %d rows to %s", len(data), out)
         return out
