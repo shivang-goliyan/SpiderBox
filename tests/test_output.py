@@ -74,3 +74,23 @@ class TestCSVWriter:
         assert len(rows) == 3
         assert rows[0]["title"] == "Widget A"
         assert rows[0]["price"] == "29.99"
+
+    def test_special_chars(self, tmp_path, sample_data, meta):
+        """Commas, quotes, newlines."""
+        writer = CSVWriter()
+        out = writer.write(sample_data, meta, tmp_path)
+
+        lines = out.read_text().splitlines()
+        data_lines = [l for l in lines if not l.startswith("#")]
+        reader = csv.DictReader(data_lines, quoting=csv.QUOTE_ALL)
+        rows = list(reader)
+        assert '"' + "quotes" + '"' in rows[2]["title"]
+
+    def test_metadata_comments(self, tmp_path, sample_data, meta):
+        writer = CSVWriter()
+        out = writer.write(sample_data, meta, tmp_path)
+
+        comment_lines = [l for l in out.read_text().splitlines() if l.startswith("#")]
+        keys_in_comments = [l.split(":")[0].lstrip("# ") for l in comment_lines]
+        assert "url" in keys_in_comments
+        assert "domain" in keys_in_comments
