@@ -1,3 +1,4 @@
+import csv
 import json
 from pathlib import Path
 
@@ -5,6 +6,7 @@ import pytest
 
 from spiderbox.core.models import ScrapeMetadata
 from spiderbox.output.writer import (
+    CSVWriter,
     JSONWriter,
 )
 
@@ -57,3 +59,18 @@ class TestJSONWriter:
 
         payload = json.loads(out.read_text())
         assert payload["results"] == []
+
+
+class TestCSVWriter:
+    def test_headers_and_rows(self, tmp_path, sample_data, meta):
+        writer = CSVWriter()
+        out = writer.write(sample_data, meta, tmp_path)
+
+        lines = out.read_text().splitlines()
+        data_lines = [l for l in lines if not l.startswith("#")]
+
+        reader = csv.DictReader(data_lines, quoting=csv.QUOTE_ALL)
+        rows = list(reader)
+        assert len(rows) == 3
+        assert rows[0]["title"] == "Widget A"
+        assert rows[0]["price"] == "29.99"
