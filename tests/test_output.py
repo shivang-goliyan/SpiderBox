@@ -94,3 +94,11 @@ class TestCSVWriter:
         keys_in_comments = [l.split(":")[0].lstrip("# ") for l in comment_lines]
         assert "url" in keys_in_comments
         assert "domain" in keys_in_comments
+
+    def test_empty_results(self, tmp_path, meta):
+        writer = CSVWriter()
+        out = writer.write([], meta, tmp_path)
+
+        lines = out.read_text().splitlines()
+        non_comment = [l for l in lines if not l.startswith("#")]
+        assert non_comment == []
