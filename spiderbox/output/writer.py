@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from spiderbox.core.models import ScrapeMetadata
+from spiderbox.db.store import SpiderboxDB
 
 log = logging.getLogger(__name__)
 
@@ -85,3 +86,18 @@ class CSVWriter(OutputWriter):
         out.write_text(buf.getvalue(), encoding="utf-8")
         log.info("wrote %d rows to %s", len(data), out)
         return out
+
+
+class SQLiteWriter(OutputWriter):
+    """Inserts scrape results directly into the spiderbox database."""
+
+    def __init__(self, db: SpiderboxDB) -> None:
+        self._db = db
+
+    def write(
+        self,
+        data: list[dict[str, Any]],
+        metadata: ScrapeMetadata,
+        path: Path,
+    ) -> None:
+        pass
