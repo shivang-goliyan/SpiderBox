@@ -100,4 +100,22 @@ class SQLiteWriter(OutputWriter):
         metadata: ScrapeMetadata,
         path: Path,
     ) -> None:
-        pass
+        # TODO: batch insert for large result sets
+        self._db.execute(
+            """INSERT INTO scrape_results
+               (url, domain, status_code, detection_system, proxy_id,
+                stealth_level, duration_ms, extracted_data)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                metadata.url,
+                metadata.domain,
+                metadata.status_code,
+                metadata.detection_system,
+                metadata.proxy_id,
+                metadata.stealth_level,
+                metadata.duration_ms,
+                json.dumps(data, default=str),
+            ),
+        )
+        self._db.commit()
+        log.info("saved %d results for %s to db", len(data), metadata.domain)
