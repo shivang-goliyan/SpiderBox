@@ -8,6 +8,7 @@ from spiderbox.core.models import ScrapeMetadata
 from spiderbox.output.writer import (
     CSVWriter,
     JSONWriter,
+    SQLiteWriter,
 )
 
 
@@ -102,3 +103,30 @@ class TestCSVWriter:
         lines = out.read_text().splitlines()
         non_comment = [l for l in lines if not l.startswith("#")]
         assert non_comment == []
+
+
+class TestSQLiteWriter:
+    @pytest.fixture()
+    def db_meta(self) -> ScrapeMetadata:
+        return ScrapeMetadata(
+            url="https://shop.example.com/products",
+            domain="shop.example.com",
+            detection_system="cloudflare",
+            proxy_id=None,
+            stealth_level="high",
+            duration_ms=1872,
+            status_code=200,
+        )
+
+    def test_insert_and_query(self, tmp_db, sample_data, db_meta):
+        writer = SQLiteWriter(tmp_db)
+        writer.write(sample_data, db_meta, Path("."))
+
+        row = tmp_db.fetchone(
+            "SELECT * FROM scrape_results WHERE domain = ?",
+            ("shop.example.com",),
+        )
+        assert row is not None
+        assert row["url"] == db_meta.url
+        assert row["status_code"] == 200
+        assert row["stealth_level"] == "high"
