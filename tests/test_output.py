@@ -130,3 +130,12 @@ class TestSQLiteWriter:
         assert row["url"] == db_meta.url
         assert row["status_code"] == 200
         assert row["stealth_level"] == "high"
+
+    def test_extracted_data_json(self, tmp_db, sample_data, db_meta):
+        writer = SQLiteWriter(tmp_db)
+        writer.write(sample_data, db_meta, Path("."))
+
+        row = tmp_db.fetchone("SELECT extracted_data FROM scrape_results")
+        parsed = json.loads(row["extracted_data"])
+        assert len(parsed) == 3
+        assert parsed[0]["title"] == "Widget A"
