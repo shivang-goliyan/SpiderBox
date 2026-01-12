@@ -119,3 +119,21 @@ class SQLiteWriter(OutputWriter):
         )
         self._db.commit()
         log.info("saved %d results for %s to db", len(data), metadata.domain)
+
+
+_WRITERS: dict[str, type[OutputWriter]] = {
+    "json": JSONWriter,
+    "csv": CSVWriter,
+}
+
+
+def get_writer(fmt: str, *, db: SpiderboxDB | None = None) -> OutputWriter:
+    if fmt == "sqlite":
+        if db is None:
+            raise ValueError("sqlite writer requires a db instance")
+        return SQLiteWriter(db)
+
+    cls = _WRITERS.get(fmt)
+    if cls is None:
+        raise ValueError(f"unknown output format: {fmt}")
+    return cls()
