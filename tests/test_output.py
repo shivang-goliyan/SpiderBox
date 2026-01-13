@@ -155,3 +155,11 @@ class TestGetWriter:
     def test_sqlite_factory(self, tmp_db):
         w = get_writer("sqlite", db=tmp_db)
         assert isinstance(w, SQLiteWriter)
+
+    def test_sqlite_no_db(self):
+        with pytest.raises(ValueError, match="requires a db"):
+            get_writer("sqlite")
+
+    def test_unknown_format(self):
+        with pytest.raises(ValueError, match="unknown"):
+            get_writer("parquet")
