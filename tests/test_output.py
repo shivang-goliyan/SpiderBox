@@ -5,10 +5,12 @@ from pathlib import Path
 import pytest
 
 from spiderbox.core.models import ScrapeMetadata
+from spiderbox.db.store import SpiderboxDB
 from spiderbox.output.writer import (
     CSVWriter,
     JSONWriter,
     SQLiteWriter,
+    get_writer,
 )
 
 
@@ -139,3 +141,17 @@ class TestSQLiteWriter:
         parsed = json.loads(row["extracted_data"])
         assert len(parsed) == 3
         assert parsed[0]["title"] == "Widget A"
+
+
+class TestGetWriter:
+    def test_json_factory(self):
+        w = get_writer("json")
+        assert isinstance(w, JSONWriter)
+
+    def test_csv_factory(self):
+        w = get_writer("csv")
+        assert isinstance(w, CSVWriter)
+
+    def test_sqlite_factory(self, tmp_db):
+        w = get_writer("sqlite", db=tmp_db)
+        assert isinstance(w, SQLiteWriter)
