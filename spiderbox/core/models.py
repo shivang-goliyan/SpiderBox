@@ -40,3 +40,4 @@ class ScrapeMetadata:
     stealth_level: str
     duration_ms: int
     status_code: int | None = None
+    page_count: int = 1
