@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -108,10 +110,77 @@ class CrawlOrchestrator:
                             queue.append((link, current_depth + 1))
 
                 if delay_ms > 0 and queue:
-                    import time
                     time.sleep(delay_ms / 1000)
         finally:
             session.close()
+
+        return collected
+
+    async def _crawl_browser(
+        self,
+        start_url: str,
+        depth: int,
+        stealth_level: str,
+        detection: DetectionResult,
+        proxy: dict[str, str] | None,
+        delay_ms: int,
+        user_agent: str | None,
+        progress: Callable[[str, int], None],
+    ) -> list[tuple[str, str, int | None]]:
+        from playwright.async_api import async_playwright
+
+        config = self._stealth.get_browser_config(
+            detection, stealth_level=stealth_level, proxy=proxy,
+        )
+        if user_agent:
+            config["user_agent"] = user_agent
+
+        collected: list[tuple[str, str, int | None]] = []
+        visited: set[str] = set()
+        queue: list[tuple[str, int]] = [(start_url, 0)]
+
+        async with async_playwright() as pw:
+            browser = await pw.chromium.launch(
+                headless=True,
+                args=config.get("launch_args", []),
+            )
+            context = await self._stealth.create_context(browser, config)
+
+            try:
+                while queue:
+                    url, current_depth = queue.pop(0)
+                    if url in visited:
+                        continue
+                    visited.add(url)
+
+                    html = ""
+                    page = await context.new_page()
+                    try:
+                        resp = await page.goto(
+                            url, wait_until="domcontentloaded", timeout=30000,
+                        )
+                        html = await page.content()
+                        status = resp.status if resp else None
+                        collected.append((url, html, status))
+                        progress("scraping", len(collected))
+                    except Exception as exc:
+                        log.warning("browser failed on %s: %s", url, exc)
+                        if not collected:
+                            raise SpiderboxError(
+                                f"couldn't load start url: {exc}"
+                            ) from exc
+                    finally:
+                        await page.close()
+
+                    if current_depth < depth and html:
+                        for link in _extract_links(html, url):
+                            if link not in visited:
+                                queue.append((link, current_depth + 1))
+
+                    if delay_ms > 0 and queue:
+                        await asyncio.sleep(delay_ms / 1000)
+            finally:
+                await browser.close()
 
         return collected
 
