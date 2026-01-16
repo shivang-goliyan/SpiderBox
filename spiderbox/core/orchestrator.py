@@ -61,6 +61,60 @@ class CrawlOrchestrator:
     ) -> ScrapeMetadata:
         raise NotImplementedError
 
+    def _crawl_http(
+        self,
+        start_url: str,
+        depth: int,
+        proxy_url: str | None,
+        delay_ms: int,
+        user_agent: str | None,
+        progress: Callable[[str, int], None],
+    ) -> list[tuple[str, str, int | None]]:
+        session = StealthSession()
+        visited: set[str] = set()
+        queue: list[tuple[str, int]] = [(start_url, 0)]
+        collected: list[tuple[str, str, int | None]] = []
+
+        extra: dict[str, Any] = {}
+        if proxy_url:
+            extra["proxies"] = {"http": proxy_url, "https": proxy_url}
+
+        headers: dict[str, str] = {}
+        if user_agent:
+            headers["User-Agent"] = user_agent
+
+        try:
+            while queue:
+                url, current_depth = queue.pop(0)
+                if url in visited:
+                    continue
+                visited.add(url)
+
+                try:
+                    resp = session.get(url, headers=headers or None, **extra)
+                    collected.append((url, resp.text, resp.status_code))
+                    progress("scraping", len(collected))
+                except Exception as exc:
+                    log.warning("failed to fetch %s: %s", url, exc)
+                    if not collected:
+                        raise SpiderboxError(
+                            f"couldn't fetch start url: {exc}"
+                        ) from exc
+                    continue
+
+                if current_depth < depth:
+                    for link in _extract_links(resp.text, url):
+                        if link not in visited:
+                            queue.append((link, current_depth + 1))
+
+                if delay_ms > 0 and queue:
+                    import time
+                    time.sleep(delay_ms / 1000)
+        finally:
+            session.close()
+
+        return collected
+
 
 def _extract_links(html: str, base_url: str) -> list[str]:
     base_parsed = urlparse(base_url)
