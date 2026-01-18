@@ -61,7 +61,110 @@ class CrawlOrchestrator:
         user_agent: str | None = None,
         on_progress: Callable[[str, int], None] | None = None,
     ) -> ScrapeMetadata:
-        raise NotImplementedError
+        start = time.monotonic()
+        domain = urlparse(url).netloc
+        if not domain:
+            raise SpiderboxError(f"can't parse domain from {url}")
+
+        progress = on_progress or (lambda *_: None)
+
+        # --- detection ---
+        detection = DetectionResult(system="none", confidence=0.0)
+        evasion = _DEFAULT_EVASION
+
+        if not skip_detection:
+            progress("detecting", 0)
+            try:
+                detection = self._detector.probe(url)
+                evasion = self._detector.get_evasion_profile(detection)
+            except Exception as exc:
+                log.warning("detection probe failed, continuing: %s", exc)
+
+            recommended = _STEALTH_RANKS.get(evasion.stealth_level, 1)
+            chosen = _STEALTH_RANKS.get(stealth_level, 1)
+            if chosen < recommended:
+                log.warning(
+                    "%s detected (confidence %.2f) — recommended stealth '%s' but using '%s'",
+                    detection.system,
+                    detection.confidence,
+                    evasion.stealth_level,
+                    stealth_level,
+                )
+
+        # --- proxy ---
+        proxy_id: int | None = None
+        proxy_dict: dict[str, str] | None = None
+
+        if proxy_url:
+            proxy_dict = {"server": proxy_url}
+        else:
+            selected = self._pool.select(domain)
+            if selected:
+                proxy_dict = {"server": selected.url}
+                proxy_id = selected.id
+
+        # --- decide scrape method ---
+        if no_browser:
+            use_browser = False
+        elif evasion.require_browser:
+            use_browser = True
+        elif stealth_level == "low":
+            use_browser = False
+        else:
+            use_browser = True
+
+        delay_ms = 0 if no_rate_limit else evasion.min_delay_ms
+
+        # --- scrape pages ---
+        progress("scraping", 0)
+
+        if use_browser:
+            pages = await self._crawl_browser(
+                url, depth, stealth_level, detection,
+                proxy_dict, delay_ms, user_agent, progress,
+            )
+        else:
+            pages = self._crawl_http(
+                url, depth, proxy_url, delay_ms, user_agent, progress,
+            )
+
+        # --- extract ---
+        progress("extracting", len(pages))
+        all_data: list[dict[str, Any]] = []
+        for page_url, html, _ in pages:
+            extracted = self._extractor.auto_extract(html)
+            extracted["source_url"] = page_url
+            all_data.append(extracted)
+
+        # --- output ---
+        progress("writing", len(pages))
+        duration_ms = int((time.monotonic() - start) * 1000)
+        first_status = pages[0][2] if pages else None
+
+        det_system = detection.system if detection.system != "none" else None
+        metadata = ScrapeMetadata(
+            url=url,
+            domain=domain,
+            detection_system=det_system,
+            proxy_id=proxy_id,
+            stealth_level=stealth_level,
+            duration_ms=duration_ms,
+            status_code=first_status,
+            page_count=len(pages),
+        )
+
+        writer = get_writer(
+            output_format,
+            db=self._db if output_format == "sqlite" else None,
+        )
+        writer.write(all_data, metadata, output_dir)
+
+        # --- proxy health ---
+        if proxy_id and pages:
+            self._pool.report_success(proxy_id, domain, duration_ms)
+
+        progress("done", len(pages))
+        return metadata
 
     def _crawl_http(
         self,
