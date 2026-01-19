@@ -113,3 +113,59 @@ class TestSinglePageCrawl:
         payload = json.loads(out_files[0].read_text())
         assert "metadata" in payload
         assert "results" in payload
+
+
+class TestDepthCrawl:
+    def _mock_get(self, url, **kwargs):
+        resp = MagicMock()
+        resp.status_code = 200
+        path = urlparse(url).path or "/"
+
+        pages = {
+            "/": _fixture("mock_index.html"),
+            "/products": _fixture("mock_products.html"),
+            "/about": _fixture("mock_about.html"),
+        }
+        resp.text = pages.get(path, "<html><body>404</body></html>")
+        return resp
+
+    def test_collects_all_pages(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get = self._mock_get
+
+            result = asyncio.run(orch.crawl(
+                "https://mocksite.com/",
+                depth=2,
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        assert result.page_count == 3
+        assert result.domain == "mocksite.com"
+
+    def test_output_contains_all(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get = self._mock_get
+
+            asyncio.run(orch.crawl(
+                "https://mocksite.com/",
+                depth=2,
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        out_files = list((tmp_path / "out").glob("*.json"))
+        payload = json.loads(out_files[0].read_text())
+
+        assert len(payload["results"]) == 3
+        urls = [r["source_url"] for r in payload["results"]]
+        assert any("/products" in u for u in urls)
+        assert any("/about" in u for u in urls)
