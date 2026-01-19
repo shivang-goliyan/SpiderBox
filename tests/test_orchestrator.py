@@ -169,3 +169,29 @@ class TestDepthCrawl:
         urls = [r["source_url"] for r in payload["results"]]
         assert any("/products" in u for u in urls)
         assert any("/about" in u for u in urls)
+
+    def test_extracts_tables(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get = self._mock_get
+
+            asyncio.run(orch.crawl(
+                "https://mocksite.com/",
+                depth=1,
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        payload = json.loads(
+            list((tmp_path / "out").glob("*.json"))[0].read_text()
+        )
+        products = [
+            r for r in payload["results"]
+            if "/products" in r.get("source_url", "")
+        ]
+        assert len(products) == 1
+        assert "tables" in products[0]
+        assert products[0]["tables"][0][0]["Name"] == "Widget A"
