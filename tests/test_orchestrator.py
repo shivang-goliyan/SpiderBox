@@ -195,3 +195,27 @@ class TestDepthCrawl:
         assert len(products) == 1
         assert "tables" in products[0]
         assert products[0]["tables"][0][0]["Name"] == "Widget A"
+
+
+class TestDepthZero:
+    def test_no_link_following(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        mock_resp = MagicMock()
+        mock_resp.text = _fixture("mock_index.html")
+        mock_resp.status_code = 200
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get.return_value = mock_resp
+
+            result = asyncio.run(orch.crawl(
+                "https://mocksite.com/",
+                depth=0,
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        assert result.page_count == 1
+        MockSess.return_value.get.assert_called_once()
