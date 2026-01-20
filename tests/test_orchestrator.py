@@ -219,3 +219,57 @@ class TestDepthZero:
 
         assert result.page_count == 1
         MockSess.return_value.get.assert_called_once()
+
+
+class TestDetectionIntegration:
+    def test_detection_affects_metadata(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        cf_result = DetectionResult(
+            system="cloudflare", confidence=0.92, version="v2",
+        )
+        mock_resp = MagicMock()
+        mock_resp.text = "<html><body>ok</body></html>"
+        mock_resp.status_code = 200
+
+        with (
+            patch("spiderbox.core.orchestrator.StealthSession") as MockSess,
+            patch.object(orch._detector, "probe", return_value=cf_result),
+        ):
+            MockSess.return_value.get.return_value = mock_resp
+
+            result = asyncio.run(orch.crawl(
+                "https://cf-site.com",
+                depth=0,
+                stealth_level="low",
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        assert result.detection_system == "cloudflare"
+
+    def test_skip_detection(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        mock_resp = MagicMock()
+        mock_resp.text = "<html><body>ok</body></html>"
+        mock_resp.status_code = 200
+
+        with (
+            patch("spiderbox.core.orchestrator.StealthSession") as MockSess,
+            patch.object(orch._detector, "probe") as mock_probe,
+        ):
+            MockSess.return_value.get.return_value = mock_resp
+
+            result = asyncio.run(orch.crawl(
+                "https://example.com",
+                depth=0,
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        mock_probe.assert_not_called()
+        assert result.detection_system is None
