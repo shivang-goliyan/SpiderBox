@@ -273,3 +273,89 @@ class TestDetectionIntegration:
 
         mock_probe.assert_not_called()
         assert result.detection_system is None
+
+
+class TestSQLiteOutput:
+    def test_saves_to_db(self, tmp_path):
+        db = SpiderboxDB(db_path=tmp_path / "test.db")
+        db.connect()
+        db.init_tables()
+        pool = ProxyPool(db)
+        orch = CrawlOrchestrator(db, pool, {})
+
+        mock_resp = MagicMock()
+        mock_resp.text = "<html><body>content</body></html>"
+        mock_resp.status_code = 200
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get.return_value = mock_resp
+
+            asyncio.run(orch.crawl(
+                "https://example.com",
+                depth=0,
+                output_format="sqlite",
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path,
+            ))
+
+        row = db.fetchone("SELECT * FROM scrape_results WHERE domain = ?", ("example.com",))
+        assert row is not None
+        assert row["stealth_level"] == "medium"
+        assert row["domain"] == "example.com"
+
+
+class TestCSVOutput:
+    def test_csv_written(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        mock_resp = MagicMock()
+        mock_resp.text = "<html><body><p>hello</p></body></html>"
+        mock_resp.status_code = 200
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get.return_value = mock_resp
+
+            asyncio.run(orch.crawl(
+                "https://example.com",
+                depth=0,
+                output_format="csv",
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+            ))
+
+        csv_files = list((tmp_path / "out").glob("*.csv"))
+        assert len(csv_files) == 1
+
+
+class TestProgressCallback:
+    def test_callback_called(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+        statuses = []
+
+        def on_progress(status, pages):
+            statuses.append((status, pages))
+
+        mock_resp = MagicMock()
+        mock_resp.text = "<html><body>ok</body></html>"
+        mock_resp.status_code = 200
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get.return_value = mock_resp
+
+            asyncio.run(orch.crawl(
+                "https://example.com",
+                depth=0,
+                skip_detection=True,
+                no_browser=True,
+                no_rate_limit=True,
+                output_dir=tmp_path / "out",
+                on_progress=on_progress,
+            ))
+
+        status_names = [s[0] for s in statuses]
+        assert "scraping" in status_names
+        assert "done" in status_names
