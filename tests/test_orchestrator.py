@@ -359,3 +359,31 @@ class TestProgressCallback:
         status_names = [s[0] for s in statuses]
         assert "scraping" in status_names
         assert "done" in status_names
+
+
+class TestErrorHandling:
+    def test_bad_url_raises(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        with pytest.raises(Exception, match="can't parse domain"):
+            asyncio.run(orch.crawl(
+                "not-a-url",
+                skip_detection=True,
+                no_browser=True,
+                output_dir=tmp_path / "out",
+            ))
+
+    def test_start_url_failure(self, tmp_path):
+        orch = _make_orchestrator(tmp_path)
+
+        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
+            MockSess.return_value.get.side_effect = ConnectionError("refused")
+
+            with pytest.raises(Exception, match="couldn't fetch start url"):
+                asyncio.run(orch.crawl(
+                    "https://down-site.com",
+                    depth=0,
+                    skip_detection=True,
+                    no_browser=True,
+                    output_dir=tmp_path / "out",
+                ))
