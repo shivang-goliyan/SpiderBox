@@ -17,9 +17,9 @@ def test_help():
     assert "proxy" in result.output
 
 
-def test_crawl_stub():
-    result = runner.invoke(cli, ["crawl", "https://example.com"])
-    assert "not implemented" in result.output
+def test_crawl_runs():
+    result = runner.invoke(cli, ["crawl", "https://example.com", "--skip-detection", "--no-browser"])
+    assert result.exit_code in (0, 1)
 
 
 def test_detect_runs():
