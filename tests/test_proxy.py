@@ -1,5 +1,5 @@
-from datetime import datetime, timedelta
 from collections import Counter
+from datetime import datetime, timedelta
 
 import pytest
 

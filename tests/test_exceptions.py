@@ -1,9 +1,9 @@
 from spiderbox.core.exceptions import (
-    SpiderboxError,
-    DetectionError,
-    ProxyError,
-    ExtractionError,
     ConfigError,
+    DetectionError,
+    ExtractionError,
+    ProxyError,
+    SpiderboxError,
 )
 
 
