@@ -50,6 +50,9 @@ class StealthMiddleware:
             }
 
     def process_response(
-        self, request: Request, response: Response, spider: Any,
+        self,
+        request: Request,
+        response: Response,
+        spider: Any,
     ) -> Response:
         return response
