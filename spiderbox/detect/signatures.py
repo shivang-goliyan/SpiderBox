@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 @dataclass(frozen=True)
 class SignalCheck:
     """Single check — a name/key and a regex pattern to match against."""
+
     name: str
     pattern: re.Pattern[str]
     weight: float = 1.0
@@ -21,10 +22,7 @@ class SystemSignature:
 
     @property
     def max_score(self) -> float:
-        return sum(
-            c.weight
-            for c in self.header_checks + self.cookie_checks + self.body_checks
-        )
+        return sum(c.weight for c in self.header_checks + self.cookie_checks + self.body_checks)
 
 
 def _sig(name: str, pattern: str, weight: float = 1.0) -> SignalCheck:
@@ -48,10 +46,9 @@ SIGNATURES: list[SystemSignature] = [
             _sig("cdn-cgi-path", r"/cdn-cgi/", weight=1.0),
             _sig("turnstile-widget", r"challenges\.cloudflare\.com", weight=2.0),
             _sig("cf-challenge-page", r"cf-challenge-running|cf_chl_opt", weight=2.5),
-            _sig("ray-id-meta", r'cf-ray', weight=0.5),
+            _sig("ray-id-meta", r"cf-ray", weight=0.5),
         ],
     ),
-
     SystemSignature(
         system="datadome",
         header_checks=[
@@ -68,7 +65,6 @@ SIGNATURES: list[SystemSignature] = [
             _sig("dd-interstitial", r"DataDome", weight=1.0),
         ],
     ),
-
     SystemSignature(
         system="perimeterx",
         header_checks=[
@@ -87,7 +83,6 @@ SIGNATURES: list[SystemSignature] = [
             _sig("px-cdn", r"client\.perimeterx\.net", weight=2.0),
         ],
     ),
-
     SystemSignature(
         system="akamai",
         header_checks=[
