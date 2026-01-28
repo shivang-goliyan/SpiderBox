@@ -105,11 +105,13 @@ class DetectionEngine:
 
         for sig in SIGNATURES:
             matched_signals = self._score_signature(
-                sig, header_names, resp.headers, cookie_names, body,
+                sig,
+                header_names,
+                resp.headers,
+                cookie_names,
+                body,
             )
-            raw_score = sum(
-                check.weight for check in _matched_checks(sig, matched_signals)
-            )
+            raw_score = sum(check.weight for check in _matched_checks(sig, matched_signals))
             confidence = raw_score / sig.max_score if sig.max_score > 0 else 0.0
 
             scores[sig.system] = matched_signals
@@ -221,7 +223,8 @@ class DetectionEngine:
 
 
 def _matched_checks(
-    sig: SystemSignature, matched: dict[str, list[str]],
+    sig: SystemSignature,
+    matched: dict[str, list[str]],
 ) -> list[SignalCheck]:
     all_checks = sig.header_checks + sig.cookie_checks + sig.body_checks
     matched_names = set(
