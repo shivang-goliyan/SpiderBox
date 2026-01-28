@@ -5,7 +5,8 @@ from typing import Any
 
 def patch_navigator(profile: dict[str, Any]) -> str:
     plugins_js = ", ".join(
-        f'{{"name": "{p}", "filename": "internal-pdf-viewer", "description": "Portable Document Format"}}'
+        f'{{"name": "{p}", "filename": "internal-pdf-viewer", '
+        f'"description": "Portable Document Format"}}'
         for p in profile.get("plugins", [])
     )
 
@@ -90,7 +91,10 @@ def patch_canvas() -> str:
 
 def patch_webgl(profile: dict[str, Any]) -> str:
     vendor = profile.get("webgl_vendor", "Google Inc. (NVIDIA)")
-    renderer = profile.get("webgl_renderer", "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)")
+    renderer = profile.get(
+        "webgl_renderer",
+        "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    )
 
     return f"""
 (() => {{
@@ -128,7 +132,13 @@ def patch_chrome_object() -> str:
     }
     if (!window.chrome.runtime) {
         window.chrome.runtime = {
-            connect: function() { return { onMessage: { addListener: function() {} }, postMessage: function() {}, onDisconnect: { addListener: function() {} } }; },
+            connect: function() {
+                return {
+                    onMessage: { addListener: function() {} },
+                    postMessage: function() {},
+                    onDisconnect: { addListener: function() {} }
+                };
+            },
             sendMessage: function(msg, cb) { if (cb) cb(); },
             onMessage: { addListener: function() {}, removeListener: function() {} },
             getManifest: function() { return {}; },
