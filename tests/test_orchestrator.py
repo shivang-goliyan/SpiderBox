@@ -29,14 +29,14 @@ def _make_orchestrator(tmp_path: Path) -> CrawlOrchestrator:
 class TestExtractLinks:
     def test_same_domain_links(self):
         html = (
-            '<html><body>'
+            "<html><body>"
             '<a href="https://example.com/page2">P2</a>'
             '<a href="https://other.com/nope">X</a>'
-            '</body></html>'
+            "</body></html>"
         )
         links = _extract_links(html, "https://example.com/")
         assert "https://example.com/page2" in links
-        assert not any("other.com" in l for l in links)
+        assert not any("other.com" in lnk for lnk in links)
 
     def test_relative_links(self):
         html = '<html><body><a href="/docs">Docs</a></body></html>'
@@ -53,11 +53,7 @@ class TestExtractLinks:
         assert _extract_links(html, "https://example.com/") == []
 
     def test_deduplicates(self):
-        html = (
-            '<html><body>'
-            '<a href="/page">One</a><a href="/page">Two</a>'
-            '</body></html>'
-        )
+        html = '<html><body><a href="/page">One</a><a href="/page">Two</a></body></html>'
         links = _extract_links(html, "https://example.com/")
         assert len(links) == 1
 
@@ -73,17 +69,19 @@ class TestSinglePageCrawl:
         mock_resp.text = "<html><body><h1>Hello</h1></body></html>"
         mock_resp.status_code = 200
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.return_value = mock_resp
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.return_value = mock_resp
 
-            result = asyncio.run(orch.crawl(
-                "https://example.com",
-                depth=0,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            result = asyncio.run(
+                orch.crawl(
+                    "https://example.com",
+                    depth=0,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         assert result.page_count == 1
         assert result.domain == "example.com"
@@ -96,17 +94,19 @@ class TestSinglePageCrawl:
         mock_resp.text = "<html><body>data</body></html>"
         mock_resp.status_code = 200
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.return_value = mock_resp
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.return_value = mock_resp
 
-            asyncio.run(orch.crawl(
-                "https://example.com",
-                depth=0,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "https://example.com",
+                    depth=0,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         out_files = list((tmp_path / "out").glob("*.json"))
         assert len(out_files) == 1
@@ -132,17 +132,19 @@ class TestDepthCrawl:
     def test_collects_all_pages(self, tmp_path):
         orch = _make_orchestrator(tmp_path)
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get = self._mock_get
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get = self._mock_get
 
-            result = asyncio.run(orch.crawl(
-                "https://mocksite.com/",
-                depth=2,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            result = asyncio.run(
+                orch.crawl(
+                    "https://mocksite.com/",
+                    depth=2,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         assert result.page_count == 3
         assert result.domain == "mocksite.com"
@@ -150,17 +152,19 @@ class TestDepthCrawl:
     def test_output_contains_all(self, tmp_path):
         orch = _make_orchestrator(tmp_path)
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get = self._mock_get
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get = self._mock_get
 
-            asyncio.run(orch.crawl(
-                "https://mocksite.com/",
-                depth=2,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "https://mocksite.com/",
+                    depth=2,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         out_files = list((tmp_path / "out").glob("*.json"))
         payload = json.loads(out_files[0].read_text())
@@ -173,25 +177,22 @@ class TestDepthCrawl:
     def test_extracts_tables(self, tmp_path):
         orch = _make_orchestrator(tmp_path)
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get = self._mock_get
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get = self._mock_get
 
-            asyncio.run(orch.crawl(
-                "https://mocksite.com/",
-                depth=1,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "https://mocksite.com/",
+                    depth=1,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
-        payload = json.loads(
-            list((tmp_path / "out").glob("*.json"))[0].read_text()
-        )
-        products = [
-            r for r in payload["results"]
-            if "/products" in r.get("source_url", "")
-        ]
+        payload = json.loads(list((tmp_path / "out").glob("*.json"))[0].read_text())
+        products = [r for r in payload["results"] if "/products" in r.get("source_url", "")]
         assert len(products) == 1
         assert "tables" in products[0]
         assert products[0]["tables"][0][0]["Name"] == "Widget A"
@@ -205,20 +206,22 @@ class TestDepthZero:
         mock_resp.text = _fixture("mock_index.html")
         mock_resp.status_code = 200
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.return_value = mock_resp
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.return_value = mock_resp
 
-            result = asyncio.run(orch.crawl(
-                "https://mocksite.com/",
-                depth=0,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            result = asyncio.run(
+                orch.crawl(
+                    "https://mocksite.com/",
+                    depth=0,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         assert result.page_count == 1
-        MockSess.return_value.get.assert_called_once()
+        mock_sess.return_value.get.assert_called_once()
 
 
 class TestDetectionIntegration:
@@ -226,26 +229,30 @@ class TestDetectionIntegration:
         orch = _make_orchestrator(tmp_path)
 
         cf_result = DetectionResult(
-            system="cloudflare", confidence=0.92, version="v2",
+            system="cloudflare",
+            confidence=0.92,
+            version="v2",
         )
         mock_resp = MagicMock()
         mock_resp.text = "<html><body>ok</body></html>"
         mock_resp.status_code = 200
 
         with (
-            patch("spiderbox.core.orchestrator.StealthSession") as MockSess,
+            patch("spiderbox.core.orchestrator.StealthSession") as mock_sess,
             patch.object(orch._detector, "probe", return_value=cf_result),
         ):
-            MockSess.return_value.get.return_value = mock_resp
+            mock_sess.return_value.get.return_value = mock_resp
 
-            result = asyncio.run(orch.crawl(
-                "https://cf-site.com",
-                depth=0,
-                stealth_level="low",
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            result = asyncio.run(
+                orch.crawl(
+                    "https://cf-site.com",
+                    depth=0,
+                    stealth_level="low",
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         assert result.detection_system == "cloudflare"
 
@@ -257,19 +264,21 @@ class TestDetectionIntegration:
         mock_resp.status_code = 200
 
         with (
-            patch("spiderbox.core.orchestrator.StealthSession") as MockSess,
+            patch("spiderbox.core.orchestrator.StealthSession") as mock_sess,
             patch.object(orch._detector, "probe") as mock_probe,
         ):
-            MockSess.return_value.get.return_value = mock_resp
+            mock_sess.return_value.get.return_value = mock_resp
 
-            result = asyncio.run(orch.crawl(
-                "https://example.com",
-                depth=0,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            result = asyncio.run(
+                orch.crawl(
+                    "https://example.com",
+                    depth=0,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         mock_probe.assert_not_called()
         assert result.detection_system is None
@@ -287,18 +296,20 @@ class TestSQLiteOutput:
         mock_resp.text = "<html><body>content</body></html>"
         mock_resp.status_code = 200
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.return_value = mock_resp
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.return_value = mock_resp
 
-            asyncio.run(orch.crawl(
-                "https://example.com",
-                depth=0,
-                output_format="sqlite",
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path,
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "https://example.com",
+                    depth=0,
+                    output_format="sqlite",
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path,
+                )
+            )
 
         row = db.fetchone("SELECT * FROM scrape_results WHERE domain = ?", ("example.com",))
         assert row is not None
@@ -314,18 +325,20 @@ class TestCSVOutput:
         mock_resp.text = "<html><body><p>hello</p></body></html>"
         mock_resp.status_code = 200
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.return_value = mock_resp
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.return_value = mock_resp
 
-            asyncio.run(orch.crawl(
-                "https://example.com",
-                depth=0,
-                output_format="csv",
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "https://example.com",
+                    depth=0,
+                    output_format="csv",
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
         csv_files = list((tmp_path / "out").glob("*.csv"))
         assert len(csv_files) == 1
@@ -343,18 +356,20 @@ class TestProgressCallback:
         mock_resp.text = "<html><body>ok</body></html>"
         mock_resp.status_code = 200
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.return_value = mock_resp
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.return_value = mock_resp
 
-            asyncio.run(orch.crawl(
-                "https://example.com",
-                depth=0,
-                skip_detection=True,
-                no_browser=True,
-                no_rate_limit=True,
-                output_dir=tmp_path / "out",
-                on_progress=on_progress,
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "https://example.com",
+                    depth=0,
+                    skip_detection=True,
+                    no_browser=True,
+                    no_rate_limit=True,
+                    output_dir=tmp_path / "out",
+                    on_progress=on_progress,
+                )
+            )
 
         status_names = [s[0] for s in statuses]
         assert "scraping" in status_names
@@ -366,24 +381,28 @@ class TestErrorHandling:
         orch = _make_orchestrator(tmp_path)
 
         with pytest.raises(Exception, match="can't parse domain"):
-            asyncio.run(orch.crawl(
-                "not-a-url",
-                skip_detection=True,
-                no_browser=True,
-                output_dir=tmp_path / "out",
-            ))
+            asyncio.run(
+                orch.crawl(
+                    "not-a-url",
+                    skip_detection=True,
+                    no_browser=True,
+                    output_dir=tmp_path / "out",
+                )
+            )
 
     def test_start_url_failure(self, tmp_path):
         orch = _make_orchestrator(tmp_path)
 
-        with patch("spiderbox.core.orchestrator.StealthSession") as MockSess:
-            MockSess.return_value.get.side_effect = ConnectionError("refused")
+        with patch("spiderbox.core.orchestrator.StealthSession") as mock_sess:
+            mock_sess.return_value.get.side_effect = ConnectionError("refused")
 
             with pytest.raises(Exception, match="couldn't fetch start url"):
-                asyncio.run(orch.crawl(
-                    "https://down-site.com",
-                    depth=0,
-                    skip_detection=True,
-                    no_browser=True,
-                    output_dir=tmp_path / "out",
-                ))
+                asyncio.run(
+                    orch.crawl(
+                        "https://down-site.com",
+                        depth=0,
+                        skip_detection=True,
+                        no_browser=True,
+                        output_dir=tmp_path / "out",
+                    )
+                )
