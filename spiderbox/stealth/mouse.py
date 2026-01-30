@@ -40,13 +40,13 @@ def bezier_path(
 
 
 def _de_casteljau(
-    controls: list[tuple[float, float]], t: float,
+    controls: list[tuple[float, float]],
+    t: float,
 ) -> tuple[float, float]:
     pts = list(controls)
     while len(pts) > 1:
         pts = [
-            (pts[i][0] * (1 - t) + pts[i + 1][0] * t,
-             pts[i][1] * (1 - t) + pts[i + 1][1] * t)
+            (pts[i][0] * (1 - t) + pts[i + 1][0] * t, pts[i][1] * (1 - t) + pts[i + 1][1] * t)
             for i in range(len(pts) - 1)
         ]
     return pts[0]
@@ -72,10 +72,7 @@ async def human_click(page: Page, selector: str) -> None:
     for i, (x, y) in enumerate(path):
         # variable speed: slower at start and end
         progress = i / len(path)
-        if progress < 0.2 or progress > 0.8:
-            delay = random.uniform(8, 18)
-        else:
-            delay = random.uniform(3, 8)
+        delay = random.uniform(8, 18) if progress < 0.2 or progress > 0.8 else random.uniform(3, 8)
 
         await mouse.move(x, y)
         await asyncio.sleep(delay / 1000)

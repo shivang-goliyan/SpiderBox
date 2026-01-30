@@ -62,7 +62,9 @@ class StealthManager:
         return config
 
     async def create_context(
-        self, browser: Browser, config: dict[str, Any],
+        self,
+        browser: Browser,
+        config: dict[str, Any],
     ) -> BrowserContext:
         context_opts: dict[str, Any] = {
             "user_agent": config["user_agent"],
@@ -85,15 +87,14 @@ class StealthManager:
             return random.choice(self._profiles)
 
         # prefer chrome for medium/high — most common in the wild
-        if stealth_level == "medium":
-            pool = self._chrome or self._profiles
-        else:
-            pool = self._profiles
+        pool = self._chrome or self._profiles if stealth_level == "medium" else self._profiles
 
         return random.choice(pool)
 
     def _build_scripts(
-        self, profile: dict[str, Any], stealth_level: str,
+        self,
+        profile: dict[str, Any],
+        stealth_level: str,
     ) -> list[str]:
         if stealth_level == "low":
             return []
