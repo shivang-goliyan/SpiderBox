@@ -12,7 +12,7 @@ class GenericSpider(scrapy.Spider):
 
     name = "spiderbox"
 
-    custom_settings: dict[str, Any] = {
+    custom_settings: dict[str, Any] = {  # type: ignore[assignment]
         "DOWNLOAD_HANDLERS": {
             "http": "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler",
             "https": "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler",
@@ -41,11 +41,13 @@ class GenericSpider(scrapy.Spider):
             yield scrapy.Request(url, callback=self.parse, meta=meta)
 
     def parse(self, response: Response, **kwargs: Any) -> Any:
-        self.collected.append({
-            "url": response.url,
-            "html": response.text,
-            "status": response.status,
-        })
+        self.collected.append(
+            {
+                "url": response.url,
+                "html": response.text,
+                "status": response.status,
+            }
+        )
 
         depth = response.meta.get("depth", 0)
         if depth >= self.max_depth:
