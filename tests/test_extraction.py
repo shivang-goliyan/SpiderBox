@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 
 from spiderbox.extract.extractor import Extractor
+from spiderbox.extract.processors import strip_currency, strip_whitespace, to_float
 from spiderbox.extract.schema import Field, Spider
-from spiderbox.extract.processors import strip_whitespace, strip_currency, to_float
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -72,7 +72,10 @@ class TestSchemaExtraction:
         class ProductSpider(Spider):
             name = "products"
             title = Field(css=".product-card h3")
-            price = Field(css=".product-card .price", processors=[strip_whitespace, strip_currency, to_float])
+            price = Field(
+                css=".product-card .price",
+                processors=[strip_whitespace, strip_currency, to_float],
+            )
             link = Field(css=".product-card a", attr="href")
 
         spider = ProductSpider()

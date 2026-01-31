@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from spiderbox.core.models import ScrapeMetadata
-from spiderbox.db.store import SpiderboxDB
 from spiderbox.output.writer import (
     CSVWriter,
     JSONWriter,
@@ -70,7 +69,7 @@ class TestCSVWriter:
         out = writer.write(sample_data, meta, tmp_path)
 
         lines = out.read_text().splitlines()
-        data_lines = [l for l in lines if not l.startswith("#")]
+        data_lines = [line for line in lines if not line.startswith("#")]
 
         reader = csv.DictReader(data_lines, quoting=csv.QUOTE_ALL)
         rows = list(reader)
@@ -84,7 +83,7 @@ class TestCSVWriter:
         out = writer.write(sample_data, meta, tmp_path)
 
         lines = out.read_text().splitlines()
-        data_lines = [l for l in lines if not l.startswith("#")]
+        data_lines = [line for line in lines if not line.startswith("#")]
         reader = csv.DictReader(data_lines, quoting=csv.QUOTE_ALL)
         rows = list(reader)
         assert '"' + "quotes" + '"' in rows[2]["title"]
@@ -93,8 +92,8 @@ class TestCSVWriter:
         writer = CSVWriter()
         out = writer.write(sample_data, meta, tmp_path)
 
-        comment_lines = [l for l in out.read_text().splitlines() if l.startswith("#")]
-        keys_in_comments = [l.split(":")[0].lstrip("# ") for l in comment_lines]
+        comment_lines = [line for line in out.read_text().splitlines() if line.startswith("#")]
+        keys_in_comments = [line.split(":")[0].lstrip("# ") for line in comment_lines]
         assert "url" in keys_in_comments
         assert "domain" in keys_in_comments
 
@@ -103,7 +102,7 @@ class TestCSVWriter:
         out = writer.write([], meta, tmp_path)
 
         lines = out.read_text().splitlines()
-        non_comment = [l for l in lines if not l.startswith("#")]
+        non_comment = [line for line in lines if not line.startswith("#")]
         assert non_comment == []
 
 
