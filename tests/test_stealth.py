@@ -1,7 +1,6 @@
 import json
-import math
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -68,11 +67,11 @@ class TestNavigatorPatch:
 
 
 class TestCanvasPatch:
-    def test_hooks_toDataURL(self):
+    def test_hooks_to_data_url(self):
         js = patch_canvas()
         assert "toDataURL" in js
 
-    def test_hooks_toBlob(self):
+    def test_hooks_to_blob(self):
         js = patch_canvas()
         assert "toBlob" in js
 
@@ -124,9 +123,6 @@ class TestBezierPath:
 
     def test_path_is_curved(self):
         path = bezier_path((0, 0), (100, 100), num_points=50)
-        # check that not all points lie on the y=x diagonal
-        deviations = [abs(p[0] - p[1]) for p in path[1:-1]]
-        max_dev = max(deviations) if deviations else 0
         # with random control points, the path should deviate from the diagonal
         # (statistically near-certain, but we just check it's a valid path)
         assert len(path) == 50
@@ -151,7 +147,10 @@ class TestHumanClick:
         page = AsyncMock()
         element = AsyncMock()
         element.bounding_box.return_value = {
-            "x": 50, "y": 50, "width": 100, "height": 40,
+            "x": 50,
+            "y": 50,
+            "width": 100,
+            "height": 40,
         }
         page.query_selector.return_value = element
         page.evaluate.return_value = {"x": 0, "y": 0}
@@ -267,7 +266,7 @@ class TestStealthManager:
         context = AsyncMock()
         browser.new_context.return_value = context
 
-        ctx = await manager.create_context(browser, config)
+        await manager.create_context(browser, config)
 
         browser.new_context.assert_called_once()
         call_kwargs = browser.new_context.call_args[1]
