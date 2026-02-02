@@ -4,7 +4,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,12 +21,11 @@ class OutputWriter(ABC):
         data: list[dict[str, Any]],
         metadata: ScrapeMetadata,
         path: Path,
-    ) -> Path | None:
-        ...
+    ) -> Path | None: ...
 
 
 def _build_filename(domain: str, ext: str) -> str:
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     clean = domain.replace(".", "_")
     return f"{clean}_{ts}.{ext}"
 
@@ -46,7 +45,7 @@ class JSONWriter(OutputWriter):
         payload = {
             "metadata": asdict(metadata),
             "results": data,
-            "extracted_at": datetime.now(timezone.utc).isoformat(),
+            "extracted_at": datetime.now(UTC).isoformat(),
         }
 
         out.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
