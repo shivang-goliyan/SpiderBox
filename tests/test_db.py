@@ -2,9 +2,7 @@ from spiderbox.db.store import SpiderboxDB
 
 
 def test_tables_created(tmp_db: SpiderboxDB):
-    tables = tmp_db.fetchall(
-        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-    )
+    tables = tmp_db.fetchall("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
     names = [r["name"] for r in tables]
     assert "proxies" in names
     assert "proxy_health" in names

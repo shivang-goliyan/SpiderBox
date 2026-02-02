@@ -234,10 +234,13 @@ class TestEdgeCases:
 
     def test_http_error(self, tmp_path: Path) -> None:
         engine = _make_engine(tmp_path)
-        with patch(
-            "spiderbox.detect.engine.httpx.get",
-            side_effect=httpx.ConnectError("connection refused"),
-        ), pytest.raises(DetectionError, match="probe request failed"):
+        with (
+            patch(
+                "spiderbox.detect.engine.httpx.get",
+                side_effect=httpx.ConnectError("connection refused"),
+            ),
+            pytest.raises(DetectionError, match="probe request failed"),
+        ):
             engine.probe("https://down-site.com")
 
     def test_evasion_profile(self, tmp_path: Path) -> None:
