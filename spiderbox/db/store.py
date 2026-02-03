@@ -1,5 +1,5 @@
-import sqlite3
 import logging
+import sqlite3
 from pathlib import Path
 from typing import Any, Self
 
@@ -101,10 +101,12 @@ class SpiderboxDB:
         return self.connect().execute(sql, params)
 
     def fetchone(self, sql: str, params: tuple[Any, ...] = ()) -> sqlite3.Row | None:
-        return self.execute(sql, params).fetchone()
+        result: Any = self.execute(sql, params).fetchone()
+        return result  # type: ignore[no-any-return]
 
     def fetchall(self, sql: str, params: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
-        return self.execute(sql, params).fetchall()
+        result: Any = self.execute(sql, params).fetchall()
+        return result  # type: ignore[no-any-return]
 
     def commit(self) -> None:
         if self._conn:
