@@ -13,19 +13,30 @@ class StealthSession:
 
     def __init__(self, tls_profile: str = "chrome_120") -> None:
         self._profile = tls_profile
-        self._session = curl_requests.Session(impersonate=tls_profile)
+        self._session: curl_requests.Session = curl_requests.Session(  # type: ignore[type-arg]
+            impersonate=tls_profile,  # type: ignore[arg-type]
+        )
 
     @property
     def profile(self) -> str:
         return self._profile
 
-    def get(self, url: str, headers: dict[str, str] | None = None, **kwargs: Any) -> curl_requests.Response:
+    def get(
+        self,
+        url: str,
+        headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> Any:
         return self._session.get(url, headers=headers or {}, **kwargs)
 
     def post(
-        self, url: str, headers: dict[str, str] | None = None,
-        data: Any = None, json: Any = None, **kwargs: Any,
-    ) -> curl_requests.Response:
+        self,
+        url: str,
+        headers: dict[str, str] | None = None,
+        data: Any = None,
+        json: Any = None,
+        **kwargs: Any,
+    ) -> Any:
         return self._session.post(url, headers=headers or {}, data=data, json=json, **kwargs)
 
     def close(self) -> None:
