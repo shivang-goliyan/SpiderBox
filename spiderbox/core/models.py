@@ -41,3 +41,4 @@ class ScrapeMetadata:
     duration_ms: int
     status_code: int | None = None
     page_count: int = 1
+    failed_urls: int = 0
