@@ -36,7 +36,8 @@ class ProxyPool:
 
         try:
             self.db.execute(
-                "INSERT INTO proxies (url, protocol, host, port, requires_auth) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO proxies (url, protocol, host, port, requires_auth) "
+                "VALUES (?, ?, ?, ?, ?)",
                 (proxy_url, db_protocol, host, port, requires_auth),
             )
             self.db.commit()
@@ -110,7 +111,8 @@ class ProxyPool:
             except ValueError:
                 pass
 
-        return base_score * 0.6 + latency_penalty * 0.3 + recency_bonus * 0.1
+        score: float = base_score * 0.6 + latency_penalty * 0.3 + recency_bonus * 0.1
+        return score
 
     def report_failure(self, proxy_id: int, domain: str, reason: str) -> None:
         self._ensure_health_row(proxy_id, domain)
@@ -175,8 +177,8 @@ class ProxyPool:
         if not candidates:
             return None
 
-        entries, weights = zip(*candidates)
-        selected = random.choices(list(entries), weights=list(weights), k=1)[0]
+        entries, weights = zip(*candidates, strict=True)
+        selected: ProxyEntry = random.choices(list(entries), weights=list(weights), k=1)[0]
         log.debug("selected proxy %d for %s", selected.id, domain)
         return selected
 
@@ -208,19 +210,22 @@ class ProxyPool:
             total = r["successes"] + r["failures"]
             avg_lat = r["total_latency_ms"] / total if total > 0 else 0
             score = self._calculate_score(r)
-            results.append({
-                "proxy_id": r["id"],
-                "host": f"{r['host']}:{r['port']}",
-                "protocol": r["protocol"],
-                "domain": r["domain"],
-                "score": round(score, 3),
-                "successes": r["successes"],
-                "failures": r["failures"],
-                "avg_latency_ms": round(avg_lat),
-                "quarantined": bool(r["quarantined"]),
-                "quarantined_until": r["quarantined_until"],
-            })
+            results.append(
+                {
+                    "proxy_id": r["id"],
+                    "host": f"{r['host']}:{r['port']}",
+                    "protocol": r["protocol"],
+                    "domain": r["domain"],
+                    "score": round(score, 3),
+                    "successes": r["successes"],
+                    "failures": r["failures"],
+                    "avg_latency_ms": round(avg_lat),
+                    "quarantined": bool(r["quarantined"]),
+                    "quarantined_until": r["quarantined_until"],
+                }
+            )
         return results
+
 
 def _row_to_entry(row: object) -> ProxyEntry:
     return ProxyEntry(
