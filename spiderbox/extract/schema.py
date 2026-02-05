@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Any
+from typing import Any
+
 from lxml import html as lxml_html
 
 log = logging.getLogger(__name__)
@@ -25,10 +27,7 @@ class Spider:
     start_urls: list[str] = []
 
     def get_fields(self) -> dict[str, Field]:
-        return {
-            k: v for k, v in vars(type(self)).items()
-            if isinstance(v, Field)
-        }
+        return {k: v for k, v in vars(type(self)).items() if isinstance(v, Field)}
 
     def parse(self, response: str) -> list[dict[str, Any]]:
         """Apply field selectors to raw HTML, return extracted rows."""
@@ -61,11 +60,12 @@ class Spider:
         return results
 
     def _select(self, tree: lxml_html.HtmlElement, fld: Field) -> list[str]:
-        elements = []
+        elements: list[Any] = []
         if fld.css:
             from lxml.cssselect import CSSSelector
+
             sel = CSSSelector(fld.css)
-            elements = sel(tree)
+            elements = list(sel(tree))  # type: ignore[arg-type]
         elif fld.xpath:
             elements = tree.xpath(fld.xpath)
 

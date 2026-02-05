@@ -14,7 +14,6 @@ log = logging.getLogger(__name__)
 
 
 class Extractor:
-
     def auto_extract(self, html: str) -> dict[str, Any]:
         """Try tables first, then repeating patterns, then raw text."""
         result: dict[str, Any] = {}
@@ -32,8 +31,8 @@ class Extractor:
             tree = lxml_html.fromstring(html)
             body = tree.find(".//body")
             target = body if body is not None else tree
-            text = target.text_content().strip()
-            text = re.sub(r'\n{3,}', '\n\n', text)
+            text = target.text_content().strip()  # type: ignore[attr-defined]
+            text = re.sub(r"\n{3,}", "\n\n", text)
         except Exception:
             text = ""
         result["text"] = text
@@ -115,9 +114,7 @@ class Extractor:
 
         return results
 
-    def _find_repeating_groups(
-        self, tree: HtmlElement, min_reps: int
-    ) -> list[list[HtmlElement]]:
+    def _find_repeating_groups(self, tree: HtmlElement, min_reps: int) -> list[list[HtmlElement]]:
         groups: list[list[HtmlElement]] = []
         seen_elements: set[int] = set()
 
@@ -133,7 +130,7 @@ class Extractor:
                 if sig:
                     sig_children.setdefault(sig, []).append(child)
 
-            for sig, children in sig_children.items():
+            for _sig, children in sig_children.items():
                 if len(children) >= min_reps:
                     ids = tuple(id(c) for c in children)
                     if any(i in seen_elements for i in ids):
@@ -161,7 +158,7 @@ class Extractor:
         # price-like spans
         for el in element.cssselect("span, .price, [class*=price]"):
             txt = el.text_content().strip()
-            if re.match(r'^[\$£€¥₹]?\s*[\d,]+\.?\d*$', txt):
+            if re.match(r"^[\$£€¥₹]?\s*[\d,]+\.?\d*$", txt):
                 fields["price"] = txt
                 break
 
