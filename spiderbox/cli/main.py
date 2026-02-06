@@ -1,11 +1,14 @@
+import logging
+import sys
+
 import click
 from rich.console import Console
 
 from spiderbox import __version__
+from spiderbox.core.config import load_config
+from spiderbox.core.exceptions import ConfigError
 
 console = Console()
-
-# TODO: add config file auto-discovery (cwd then ~/.spiderbox/)
 
 
 @click.group()
@@ -22,9 +25,20 @@ console = Console()
 def cli(ctx: click.Context, verbose: bool, quiet: bool, db: str | None) -> None:
     """spiderbox — intelligent web scraping with anti-detection."""
     ctx.ensure_object(dict)
-    ctx.obj["verbose"] = verbose
-    ctx.obj["quiet"] = quiet
-    ctx.obj["db"] = db
+
+    try:
+        config = load_config({"verbose": verbose or None, "quiet": quiet or None, "db_path": db})
+    except ConfigError as exc:
+        console.print(f"[red]config error:[/] {exc}")
+        sys.exit(2)
+
+    if config.verbose:
+        logging.basicConfig(level=logging.DEBUG, format="%(name)s %(message)s")
+
+    ctx.obj["config"] = config
+    ctx.obj["verbose"] = config.verbose
+    ctx.obj["quiet"] = config.quiet
+    ctx.obj["db"] = config.db_path
 
 
 from spiderbox.cli.crawl import crawl  # noqa: E402
