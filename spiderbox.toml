@@ -1,55 +1,29 @@
 # spiderbox configuration
-# Place this file in your project directory or at ~/.spiderbox/spiderbox.toml
+# Place in your project directory or at ~/.spiderbox/spiderbox.toml
+# All values below show defaults. Uncomment and change what you need.
 
 [default]
-# Stealth level: low, medium, high
-stealth = "medium"
-
-# Output format: json, csv, sqlite
-output = "json"
-
-# Output directory for json/csv files
-output_dir = "./output"
-
-# Max crawl depth (0 = single page only)
-depth = 1
-
-# Verbose logging
-verbose = false
+# stealth = "medium"         # low, medium, high
+# output = "json"            # json, csv, sqlite
+# output_dir = "./output"    # where json/csv files go
+# depth = 1                  # max crawl depth (0 = single page)
+# verbose = false
 
 [proxy]
-# Auto-rotate proxy on 403/CAPTCHA/rate-limit
-rotate_on_fail = true
-
-# Minutes to quarantine a failing proxy (per domain)
-quarantine_minutes = 30
-
-# Score below which proxy gets quarantined for a domain
-min_score = 0.2
+# rotate_on_fail = true      # auto-rotate on 403/CAPTCHA
+# quarantine_minutes = 30    # cooldown for bad proxies (per domain)
+# min_score = 0.2            # score below this = quarantine
 
 [stealth]
-# Enable mouse movement simulation (Bezier curves)
-mouse_simulation = true
-
-# Enable keystroke delay simulation
-typing_simulation = true
-
-# Enable canvas fingerprint noise injection
-canvas_noise = true
-
-# Enable WebGL fingerprint randomization
-webgl_spoofing = true
+# mouse_simulation = true    # bezier curve mouse movement
+# typing_simulation = true   # gaussian keystroke delays
+# canvas_noise = true        # canvas fingerprint noise injection
+# webgl_spoofing = true      # WebGL vendor/renderer spoofing
 
 [rate_limit]
-# Max requests per second per domain
-requests_per_second = 2
-
-# Delay between page loads in milliseconds
-delay_between_pages_ms = 1000
+# requests_per_second = 2
+# delay_between_pages_ms = 1000
 
 [detection]
-# Cache detection results for this many hours
-cache_ttl_hours = 24
-
-# Minimum confidence to classify a detection system (below this = "none")
-min_confidence = 0.3
+# cache_ttl_hours = 24       # how long to cache detection results
+# min_confidence = 0.3       # below this = "none" detected
