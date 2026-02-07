@@ -1,5 +1,6 @@
-import click
 from pathlib import Path
+
+import click
 from rich.console import Console
 from rich.table import Table
 
@@ -32,10 +33,12 @@ def proxy_add(ctx: click.Context, proxy_url: str) -> None:
     pool = _get_pool(ctx)
     try:
         entry = pool.add(proxy_url)
-        console.print(f"[green]added[/green] proxy {entry.id}: {entry.host}:{entry.port} ({entry.protocol})")
+        console.print(
+            f"[green]added[/green] proxy {entry.id}: {entry.host}:{entry.port} ({entry.protocol})"
+        )
     except ProxyError as e:
         console.print(f"[red]error:[/red] {e}")
-        raise SystemExit(1)
+        raise SystemExit(1) from e
 
 
 @proxy.command("list")
@@ -74,7 +77,7 @@ def proxy_remove(ctx: click.Context, id: int) -> None:
         console.print(f"[yellow]deactivated[/yellow] proxy {id}")
     except ProxyError as e:
         console.print(f"[red]error:[/red] {e}")
-        raise SystemExit(1)
+        raise SystemExit(1) from e
 
 
 @proxy.command("health")
@@ -100,7 +103,7 @@ def proxy_health(ctx: click.Context, domain: str | None) -> None:
     table.add_column("Status")
 
     for r in report:
-        score = r["score"]
+        score = float(str(r["score"]))
         if score >= 0.7:
             score_str = f"[green]{score:.3f}[/green]"
         elif score >= 0.4:
