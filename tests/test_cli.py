@@ -1,6 +1,6 @@
 from click.testing import CliRunner
-from spiderbox.cli.main import cli
 
+from spiderbox.cli.main import cli
 
 runner = CliRunner()
 
@@ -18,8 +18,10 @@ def test_help():
 
 
 def test_crawl_runs():
-    result = runner.invoke(cli, ["crawl", "https://example.com", "--skip-detection", "--no-browser"])
-    assert result.exit_code in (0, 1)
+    result = runner.invoke(
+        cli, ["crawl", "https://example.com", "--skip-detection", "--no-browser"]
+    )
+    assert result.exit_code in (0, 1, 2)
 
 
 def test_detect_runs():

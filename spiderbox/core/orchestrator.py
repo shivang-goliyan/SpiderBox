@@ -102,6 +102,8 @@ class CrawlOrchestrator:
             if selected:
                 proxy_dict = {"server": selected.url}
                 proxy_id = selected.id
+            else:
+                log.info("no proxies configured, using direct connection")
 
         # --- decide scrape method ---
         if no_browser:
@@ -117,15 +119,33 @@ class CrawlOrchestrator:
 
         # --- scrape pages ---
         progress("scraping", 0)
+        failed_count = 0
 
         if use_browser:
-            pages = await self._crawl_browser(
-                url, depth, stealth_level, detection,
-                proxy_dict, delay_ms, user_agent, progress,
-            )
+            try:
+                pages, failed_count = await self._crawl_browser(
+                    url,
+                    depth,
+                    stealth_level,
+                    detection,
+                    proxy_dict,
+                    delay_ms,
+                    user_agent,
+                    progress,
+                )
+            except ImportError:
+                raise SpiderboxError(
+                    "playwright is not installed — run: "
+                    "pip install playwright && playwright install chromium"
+                ) from None
         else:
-            pages = self._crawl_http(
-                url, depth, proxy_url, delay_ms, user_agent, progress,
+            pages, failed_count = self._crawl_http(
+                url,
+                depth,
+                proxy_url,
+                delay_ms,
+                user_agent,
+                progress,
             )
 
         # --- extract ---
@@ -151,6 +171,7 @@ class CrawlOrchestrator:
             duration_ms=duration_ms,
             status_code=first_status,
             page_count=len(pages),
+            failed_urls=failed_count,
         )
 
         writer = get_writer(
@@ -174,11 +195,12 @@ class CrawlOrchestrator:
         delay_ms: int,
         user_agent: str | None,
         progress: Callable[[str, int], None],
-    ) -> list[tuple[str, str, int | None]]:
+    ) -> tuple[list[tuple[str, str, int | None]], int]:
         session = StealthSession()
         visited: set[str] = set()
         queue: list[tuple[str, int]] = [(start_url, 0)]
         collected: list[tuple[str, str, int | None]] = []
+        failed = 0
 
         extra: dict[str, Any] = {}
         if proxy_url:
@@ -202,9 +224,8 @@ class CrawlOrchestrator:
                 except Exception as exc:
                     log.warning("failed to fetch %s: %s", url, exc)
                     if not collected:
-                        raise SpiderboxError(
-                            f"couldn't fetch start url: {exc}"
-                        ) from exc
+                        raise SpiderboxError(f"couldn't fetch start url: {exc}") from exc
+                    failed += 1
                     continue
 
                 if current_depth < depth:
@@ -217,7 +238,7 @@ class CrawlOrchestrator:
         finally:
             session.close()
 
-        return collected
+        return collected, failed
 
     async def _crawl_browser(
         self,
@@ -229,11 +250,13 @@ class CrawlOrchestrator:
         delay_ms: int,
         user_agent: str | None,
         progress: Callable[[str, int], None],
-    ) -> list[tuple[str, str, int | None]]:
+    ) -> tuple[list[tuple[str, str, int | None]], int]:
         from playwright.async_api import async_playwright
 
         config = self._stealth.get_browser_config(
-            detection, stealth_level=stealth_level, proxy=proxy,
+            detection,
+            stealth_level=stealth_level,
+            proxy=proxy,
         )
         if user_agent:
             config["user_agent"] = user_agent
@@ -241,6 +264,7 @@ class CrawlOrchestrator:
         collected: list[tuple[str, str, int | None]] = []
         visited: set[str] = set()
         queue: list[tuple[str, int]] = [(start_url, 0)]
+        failed = 0
 
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(
@@ -260,7 +284,9 @@ class CrawlOrchestrator:
                     page = await context.new_page()
                     try:
                         resp = await page.goto(
-                            url, wait_until="domcontentloaded", timeout=30000,
+                            url,
+                            wait_until="domcontentloaded",
+                            timeout=30000,
                         )
                         html = await page.content()
                         status = resp.status if resp else None
@@ -269,9 +295,8 @@ class CrawlOrchestrator:
                     except Exception as exc:
                         log.warning("browser failed on %s: %s", url, exc)
                         if not collected:
-                            raise SpiderboxError(
-                                f"couldn't load start url: {exc}"
-                            ) from exc
+                            raise SpiderboxError(f"couldn't load start url: {exc}") from exc
+                        failed += 1
                     finally:
                         await page.close()
 
@@ -285,7 +310,7 @@ class CrawlOrchestrator:
             finally:
                 await browser.close()
 
-        return collected
+        return collected, failed
 
 
 def _extract_links(html: str, base_url: str) -> list[str]:
@@ -295,7 +320,7 @@ def _extract_links(html: str, base_url: str) -> list[str]:
 
     try:
         tree = lxml_html.fromstring(html)
-        tree.make_links_absolute(base_url)
+        tree.make_links_absolute(base_url)  # type: ignore[attr-defined]
     except Exception:
         return []
 
