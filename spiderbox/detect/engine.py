@@ -23,7 +23,7 @@ _GENERIC_UA = (
     "Chrome/122.0.0.0 Safari/537.36"
 )
 
-# TODO: pull evasion profiles from config file once config.py is wired up
+# TODO: make evasion profiles configurable via spiderbox.toml overrides
 EVASION_PROFILES: dict[str, EvasionProfile] = {
     "cloudflare": EvasionProfile(
         stealth_level="high",

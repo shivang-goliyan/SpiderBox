@@ -119,7 +119,7 @@ The profile is a recommendation, not a hard constraint. The orchestrator can ove
 
 Things the current engine does **not** do:
 
-- **Active challenge solving.** We detect challenges but don't solve them yet. That's the stealth module's job (Phase 2).
+- **Active challenge solving.** We detect challenges but don't solve them yet — the stealth module handles evasion, not challenge completion.
 - **JavaScript-only detection.** Some systems only reveal themselves after executing JS. Our probe sends a plain HTTP GET — headless browser probing is planned.
 - **Version detection.** We identify the system but not the exact version/tier (e.g., Cloudflare Free vs. Enterprise). The `version` field exists in the data model but is sparsely populated.
 - **Custom WAFs.** Sites with homegrown bot detection won't match any signature. The engine returns `"none"` for these — which is honest, but not helpful. Pattern learning from failed scrapes is on the roadmap.
