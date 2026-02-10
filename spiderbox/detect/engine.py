@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import ssl
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
@@ -89,6 +90,7 @@ class DetectionEngine:
                 headers={"User-Agent": _GENERIC_UA},
                 follow_redirects=True,
                 timeout=15.0,
+                verify=ssl.create_default_context(),
             )
         except httpx.HTTPError as exc:
             raise DetectionError(f"probe request failed: {exc}") from exc
