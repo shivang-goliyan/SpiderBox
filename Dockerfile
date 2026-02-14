@@ -13,8 +13,11 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY spiderbox/ ./spiderbox/
 
-RUN pip install --no-cache-dir . \
-    && playwright install --with-deps chromium
+RUN pip install --no-cache-dir .
+
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+RUN playwright install --with-deps chromium \
+    && chmod -R o+rx /opt/pw-browsers
 
 USER app
 ENV HOME=/home/app
