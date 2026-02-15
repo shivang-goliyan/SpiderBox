@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd -m -s /bin/bash app
+RUN useradd -m -s /bin/bash spider
 
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
@@ -19,8 +19,8 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 RUN playwright install --with-deps chromium \
     && chmod -R o+rx /opt/pw-browsers
 
-USER app
-ENV HOME=/home/app
+USER spider
+ENV HOME=/home/spider
 
 ENTRYPOINT ["spiderbox"]
 CMD ["--help"]
