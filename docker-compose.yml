@@ -2,7 +2,7 @@ services:
   spiderbox:
     build: .
     volumes:
-      - spiderbox-data:/home/app/.spiderbox
+      - spiderbox-data:/home/spider/.spiderbox
       - ./output:/output
     entrypoint: ["spiderbox"]
 
