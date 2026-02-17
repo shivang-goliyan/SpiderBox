@@ -1,6 +1,7 @@
 services:
   spiderbox:
     build: .
+    restart: unless-stopped
     volumes:
       - spiderbox-data:/home/spider/.spiderbox
       - ./output:/output
