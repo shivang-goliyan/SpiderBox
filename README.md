@@ -2,6 +2,7 @@
 
 > Scrape sites that don't want to be scraped.
 
+![version](https://img.shields.io/badge/version-0.1.0-blue)
 ![python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![status](https://img.shields.io/badge/status-alpha-yellow)
