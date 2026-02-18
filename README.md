@@ -20,6 +20,15 @@ playwright install chromium
 
 Needs Python 3.12+. Playwright is optional if you only use `--no-browser` mode.
 
+### Docker
+
+```bash
+docker build -t spiderbox .
+docker run --rm spiderbox --version
+docker run --rm spiderbox detect https://target.com
+docker run --rm -v $(pwd)/output:/output spiderbox crawl https://target.com -o json --output-dir /output
+```
+
 ## Quick Start
 
 ```bash
