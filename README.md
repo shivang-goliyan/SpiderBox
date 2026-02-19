@@ -29,6 +29,15 @@ docker run --rm spiderbox detect https://target.com
 docker run --rm -v $(pwd)/output:/output spiderbox crawl https://target.com -o json --output-dir /output
 ```
 
+Or with docker compose:
+
+```bash
+docker compose run --rm spiderbox detect https://target.com
+docker compose run --rm spiderbox crawl https://target.com -o csv --output-dir /output
+```
+
+The compose setup mounts a persistent volume for the SQLite database at `~/.spiderbox/` inside the container, so detection cache and proxy health data survive between runs.
+
 ## Quick Start
 
 ```bash
