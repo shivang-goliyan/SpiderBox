@@ -61,6 +61,7 @@ spiderbox = "spiderbox.cli.main:cli"
 Homepage = "https://github.com/ShivangGoliyan/spiderbox"
 Repository = "https://github.com/ShivangGoliyan/spiderbox"
 Issues = "https://github.com/ShivangGoliyan/spiderbox/issues"
+Changelog = "https://github.com/ShivangGoliyan/spiderbox/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["spiderbox"]
