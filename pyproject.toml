@@ -30,6 +30,8 @@ classifiers = [
     "Topic :: Internet :: WWW/HTTP",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
+    "Operating System :: OS Independent",
+    "Natural Language :: English",
 ]
 dependencies = [
     "scrapy>=2.11,<3.0",
