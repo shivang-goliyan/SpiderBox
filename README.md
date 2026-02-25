@@ -12,10 +12,24 @@ spiderbox is a CLI scraping toolkit that fingerprints bot detection systems — 
 ## Install
 
 ```bash
+pip install spiderbox
+playwright install chromium
+```
+
+From source:
+
+```bash
 git clone https://github.com/ShivangGoliyan/spiderbox.git
 cd spiderbox
 pip install -e ".[dev]"
 playwright install chromium
+```
+
+Or from a built wheel:
+
+```bash
+python -m build
+pip install dist/spiderbox-0.1.0-py3-none-any.whl
 ```
 
 Needs Python 3.12+. Playwright is optional if you only use `--no-browser` mode.
