@@ -7,7 +7,27 @@
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![status](https://img.shields.io/badge/status-alpha-yellow)
 
-spiderbox is a CLI scraping toolkit that fingerprints bot detection systems — Cloudflare, DataDome, PerimeterX, Akamai — and automatically configures the right evasion strategy. It handles TLS fingerprint rotation, browser stealth patches, proxy health scoring, and human-like input simulation so you can focus on what to scrape instead of how to not get blocked.
+Most scraping tools break the moment a site has real bot protection. You get 403s, CAPTCHAs, or silent fingerprint bans — and then you're on your own figuring out why.
+
+spiderbox handles the hard part. Point it at a URL, and it figures out what's blocking you (Cloudflare? Akamai? DataDome?), configures the right evasion strategy, and scrapes the page with stealth browser profiles or TLS-rotated HTTP requests. You get structured data out — JSON, CSV, or SQLite.
+
+<p align="center">
+  <img src="Screenshots/architecture design spiderbox.png" alt="spiderbox architecture" width="750"/>
+</p>
+
+---
+
+## See It Work
+
+Detecting Akamai on nike.com, then crawling the page in one shot:
+
+<p align="center">
+  <img src="Screenshots/spiderbox detect and crawl on nike.png" alt="detect and crawl on nike.com" width="800"/>
+</p>
+
+That's it. One command to detect, one to crawl. The output tells you exactly what happened — which system was found, what stealth level was used, how long it took, and where the data landed.
+
+---
 
 ## Install
 
@@ -25,100 +45,83 @@ pip install -e ".[dev]"
 playwright install chromium
 ```
 
-Or from a built wheel:
+Or build a wheel:
 
 ```bash
 python -m build
 pip install dist/spiderbox-0.1.0-py3-none-any.whl
 ```
 
-Needs Python 3.12+. Playwright is optional if you only use `--no-browser` mode.
+Python 3.12+ required. Playwright is optional if you only use `--no-browser` mode.
 
 ### Docker
 
 ```bash
 docker build -t spiderbox .
-docker run --rm spiderbox --version
 docker run --rm spiderbox detect https://target.com
 docker run --rm -v $(pwd)/output:/output spiderbox crawl https://target.com -o json --output-dir /output
 ```
 
-Or with docker compose:
+Or with compose:
 
 ```bash
 docker compose run --rm spiderbox detect https://target.com
 docker compose run --rm spiderbox crawl https://target.com -o csv --output-dir /output
 ```
 
-The compose setup mounts a persistent volume for the SQLite database at `~/.spiderbox/` inside the container, so detection cache and proxy health data survive between runs.
+The compose setup mounts a persistent volume for the SQLite database, so detection cache and proxy health data survive between runs.
 
-## Quick Start
+---
+
+## How It Works
+
+The pipeline has five stages. Every crawl runs through all of them automatically.
+
+**1. Detect** — HTTP probe against the target. Checks response headers, cookies, and body content against weighted signal signatures for Cloudflare, DataDome, PerimeterX, and Akamai. Each match gets a confidence score. Results are cached per-domain in SQLite so repeat crawls skip the probe.
+
+**2. Configure** — Based on what was detected, spiderbox picks the right evasion profile: stealth level, whether to use a full browser or just TLS-rotated HTTP, minimum delays between requests, and proxy requirements.
+
+**3. Fetch** — Two engines depending on what the target needs:
+- **Playwright** with stealth patches — canvas noise injection, WebGL spoofing, `navigator.webdriver` removal, chrome.runtime stubs. Mouse movements follow bezier curves, keystrokes use gaussian delays.
+- **curl_cffi** for HTTP-only — impersonates real browser TLS handshakes (JA3/JA4 fingerprints). Stops the "claims to be Chrome but TLS says python-requests" detection.
+
+**4. Extract** — Auto-extracts HTML tables and repeating element groups. Also supports schema-based extraction via `Spider` subclasses with CSS/XPath selectors and processor pipelines.
+
+**5. Output** — Writes structured data as JSON, CSV, or directly into SQLite.
+
+Here's what the scraped JSON looks like after crawling nike.com — full metadata plus extracted page content:
+
+<p align="center">
+  <img src="Screenshots/scarping crawl result nike.png" alt="scraped JSON output from nike.com" width="800"/>
+</p>
+
+---
+
+## Proxy Management
+
+spiderbox tracks proxy health **per domain**, not globally. A proxy that's slow on one site might be fine on another — so it doesn't penalize across the board.
+
+Health scoring uses a weighted formula: `success_rate × 0.6 + latency × 0.3 + recency × 0.1`. Bad proxies get quarantined for that specific domain. Weighted random selection ensures even lower-scored proxies get occasional traffic to keep their scores fresh.
+
+<p align="center">
+  <img src="Screenshots/adding proxy and proxy list.png" alt="proxy pool management" width="800"/>
+</p>
 
 ```bash
-# probe what's protecting a site
-spiderbox detect https://target.com
-
-# scrape with auto-detection and stealth
-spiderbox crawl https://target.com -d 2 -o json
-
-# HTTP-only mode (no browser overhead)
-spiderbox crawl https://target.com --no-browser --stealth low
-
-# output as CSV
-spiderbox crawl https://target.com -o csv --output-dir ./data
+spiderbox proxy add socks5://192.168.1.100:1080
+spiderbox proxy add http://us-proxy.rotating.io:8080
+spiderbox proxy list
+spiderbox proxy health --domain nike.com
+spiderbox proxy remove 3
 ```
 
-## What It Does
-
-```
-              ┌─────────┐
-  URL ──────▸ │ DETECT  │  probe headers, cookies, body for
-              │         │  Cloudflare / DataDome / PX / Akamai
-              └────┬────┘
-                   │
-                   ▼
-              ┌─────────┐
-              │CONFIGURE│  pick stealth level, TLS profile,
-              │         │  proxy, delays based on detection
-              └────┬────┘
-                   │
-          ┌────────┴────────┐
-          ▼                 ▼
-   ┌────────────┐    ┌───────────┐
-   │ PLAYWRIGHT │    │ curl_cffi │  browser or HTTP,
-   │  (stealth) │    │   (TLS)   │  depending on target
-   └─────┬──────┘    └─────┬─────┘
-         └────────┬────────┘
-                  ▼
-           ┌───────────┐
-           │  EXTRACT   │  tables, repeating patterns,
-           │            │  or schema-defined fields
-           └─────┬─────┘
-                 ▼
-           ┌───────────┐
-           │  OUTPUT    │  JSON / CSV / SQLite
-           └───────────┘
-```
-
-## Features
-
-**Detection Engine** — probes a target URL and identifies which bot protection system is active. Each system has weighted signal checks (headers, cookies, body patterns) that produce a confidence score. Results are cached per-domain in SQLite so repeat crawls skip the probe.
-
-**Stealth Browser Profiles** — Playwright with patches that defeat common fingerprinting: canvas noise injection, WebGL vendor/renderer spoofing, `navigator.webdriver` removal, chrome.runtime stubs. Mouse movements follow bezier curves, keystrokes use gaussian-distributed delays.
-
-**TLS Fingerprint Rotation** — HTTP requests go through curl_cffi which impersonates real browser TLS handshakes (JA3/JA4 fingerprints). Prevents the "claims to be Chrome but TLS says curl" detection that DataDome uses.
-
-**Proxy Pool with Health Scoring** — per-domain health tracking with weighted scoring (success rate × 0.6 + latency × 0.3 + recency × 0.1). Bad proxies get quarantined per-domain, not globally. Weighted random selection keeps scoring data fresh.
-
-**Structured Extraction** — auto-extracts HTML tables and repeating element groups. Also supports schema-based extraction via `Spider` subclasses with CSS/XPath selectors and processor pipelines.
-
-**Scrapy Integration** — generic spider with stealth middleware for projects that need Scrapy's crawling infrastructure.
+---
 
 ## CLI Reference
 
 ### `spiderbox detect <url>`
 
-Probe a URL and report which bot detection system is active.
+Probe a URL for bot detection systems.
 
 ```
 Options:
@@ -128,7 +131,7 @@ Options:
 
 ### `spiderbox crawl <url>`
 
-Run a full scrape: detect → configure stealth → fetch pages → extract → write output.
+Full pipeline: detect → configure stealth → fetch → extract → output.
 
 ```
 Options:
@@ -145,18 +148,6 @@ Options:
 
 Exit codes: `0` success, `1` partial failure (some pages failed), `2` total failure.
 
-### `spiderbox proxy <subcommand>`
-
-Manage the proxy pool.
-
-```bash
-spiderbox proxy add socks5://192.168.1.100:1080
-spiderbox proxy add http://user:pass@10.0.0.2:3128
-spiderbox proxy list
-spiderbox proxy health --domain target.com
-spiderbox proxy remove 3
-```
-
 ### Global Options
 
 ```
@@ -166,6 +157,8 @@ spiderbox proxy remove 3
   --version         Show version
 ```
 
+---
+
 ## Configuration
 
 spiderbox looks for `spiderbox.toml` in the current directory, then `~/.spiderbox/spiderbox.toml`. Values merge in this order (last wins):
@@ -174,14 +167,12 @@ spiderbox looks for `spiderbox.toml` in the current directory, then `~/.spiderbo
 defaults → config file → env vars → CLI flags
 ```
 
-Example config (all values shown are defaults):
-
 ```toml
 [default]
-stealth = "medium"         # low, medium, high
-output = "json"            # json, csv, sqlite
+stealth = "medium"
+output = "json"
 output_dir = "./output"
-depth = 1                  # 0 = single page
+depth = 1
 
 [proxy]
 rotate_on_fail = true
@@ -204,6 +195,8 @@ min_confidence = 0.3
 ```
 
 Environment variables: `SPIDERBOX_STEALTH`, `SPIDERBOX_OUTPUT`, `SPIDERBOX_DEPTH`, `SPIDERBOX_DB_PATH`, `SPIDERBOX_LOG_LEVEL`.
+
+---
 
 ## Project Structure
 
@@ -231,13 +224,8 @@ spiderbox/
 ## Development
 
 ```bash
-# run tests
 pytest -v
-
-# type checking
 mypy spiderbox --strict
-
-# lint + format
 ruff check spiderbox tests
 ruff format spiderbox tests
 ```
