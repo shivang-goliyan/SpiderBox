@@ -29,5 +29,3 @@ output/
 .DS_Store
 Dockerfile
 docker-compose.yml
-CLAUDE.md
-CC_PROMPTS.md
